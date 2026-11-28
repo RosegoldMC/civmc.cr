@@ -33,6 +33,18 @@ CASES = {
     "typed_enchant_seed": ("bot.open_container_handle { |handle| handle.as_enchantment.not_nil!.properties }", "undefined method 'properties'"),
     "typed_menu_unwrap": ("bot.open_container_handle { |handle| handle.as_furnace.not_nil!.menu }", "undefined method 'menu'"),
     "spectator_return": ("bot.start_spectating.client", "undefined method 'client' for Nil"),
+    "viewer_opt_in": ("bot.start_viewer", "undefined method 'start_viewer'"),
+    "viewer_host": ("bot.start_viewer.not_nil!.host", "undefined method 'host'", True),
+    "viewer_feed": ("bot.start_viewer.not_nil!.feed", "undefined method 'feed'", True),
+    "viewer_bot": ("bot.start_viewer.not_nil!.bot", "undefined method 'bot'", True),
+    "viewer_client": ("bot.start_viewer.not_nil!.client", "undefined method 'client'", True),
+    "viewer_host_accessor": ("bot.viewer", "undefined method 'viewer'", True),
+    "viewer_manual_control": ("bot.start_viewer.not_nil!.manual_control", "undefined method 'manual_control'", True),
+    "viewer_secret_return": ("bot.start_viewer.not_nil!.secret", "undefined method 'secret' for String", True),
+    "viewer_secret_argument": ("bot.start_viewer(secret: \"0\" * 64)", "no parameter named 'secret'", True),
+    "viewer_pairing_type": ("Rosegold::CivMC::ViewerPairing", "undefined constant Rosegold::CivMC::ViewerPairing", True),
+    "offline_client": ("Rosegold::CivMC::Bot.new(\"localhost:25565\", offline: \"x\").client", "undefined method 'client'"),
+    "offline_identity": ("Rosegold::CivMC::Bot.new(\"localhost:25565\", offline: \"x\").offline", "undefined method 'offline'"),
     "keys_client": ("bot.keys.client", "undefined method 'client'"),
     "gamemode": ("bot.gamemode", "undefined method 'gamemode'"),
     "break_estimate": ("bot.estimated_break_ticks(\"stone\")", "undefined method 'estimated_break_ticks'"),
@@ -42,9 +54,12 @@ CASES = {
 }
 
 
-def compile_source(source):
+def compile_source(source, viewer=False):
+    requires = 'require "./src/rosegold-civmc"\n'
+    if viewer:
+        requires += 'require "./src/rosegold-civmc/viewer"\n'
     with tempfile.NamedTemporaryFile(mode="w", suffix=".cr", dir=ROOT, delete=False) as fixture:
-        fixture.write(f'require "./src/rosegold-civmc"\nbot = Rosegold::CivMC::Bot.new("localhost:25565")\n{source}\n')
+        fixture.write(f'{requires}bot = Rosegold::CivMC::Bot.new("localhost:25565")\n{source}\n')
         path = pathlib.Path(fixture.name)
     try:
         return subprocess.run(["crystal", "build", "--no-codegen", "--no-color", str(path)], cwd=ROOT, capture_output=True, text=True)
@@ -69,14 +84,32 @@ bot.enchant(option: 2) { |slot| slot.name == "diamond_pickaxe" }
 bot.enchant(->(slot : Rosegold::Slot) { slot.name == "diamond_pickaxe" }, option: 2)
 bot.start_spectating
 bot.stop_spectating
+Rosegold::CivMC::Bot.new("localhost:25565", offline: "Player_1")
+Rosegold::CivMC::Bot.join_game("localhost:25565", offline: "Player_1")
+Rosegold::CivMC::Bot.join_game("localhost:25565", 100, offline: nil)
+class LegacyBot < Rosegold::CivMC::Bot
+  def initialize(address : String)
+    super(address)
+  end
+end
+LegacyBot.join_game("localhost:25565")
 ''')
 if baseline.returncode:
     raise SystemExit(baseline.stdout + baseline.stderr)
 print("PASS permitted workflows")
+viewer_baseline = compile_source('''
+url : String? = bot.start_viewer(port: 8080, textures: :ocd)
+url = bot.start_viewer
+puts url
+bot.stop_viewer
+''', viewer=True)
+if viewer_baseline.returncode:
+    raise SystemExit(viewer_baseline.stdout + viewer_baseline.stderr)
+print("PASS permitted viewer workflow")
 if "--positive-only" in sys.argv:
     raise SystemExit(0)
-for name, (source, diagnostic) in CASES.items():
-    result = compile_source(source)
+for name, (source, diagnostic, *viewer) in CASES.items():
+    result = compile_source(source, bool(viewer and viewer[0]))
     output = result.stdout + result.stderr
     if result.returncode == 0 or diagnostic not in output:
         raise SystemExit(f"{name}: expected rejection containing {diagnostic!r}\n{output}")

@@ -1,11 +1,14 @@
 name: rosegold-civmc
-version: 0.2.1
+version: 0.3.0
 crystal: ">= 1.19.1"
 license: MIT
 dependencies:
   rosegold:
     github: RosegoldMC/rosegold.cr
-    commit: d0e044d511feea58f18960490ff6111980d76666
+    commit: 225f3ddee082412afa9f063d1bd8e22998294367
   rosegold-civ-common:
     github: RosegoldMC/civ-common.cr
     version: ~> 0.2.0
+  rosegold-viewer:
+    github: RosegoldMC/rosegold-viewer
+    version: ~> 0.4.0

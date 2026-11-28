@@ -1,5 +1,5 @@
 module Rosegold::CivMC
-  VERSION         = "0.2.0"
+  VERSION         = "0.3.0"
   DEFAULT_ADDRESS = "play.civmc.net:25565"
 
   # Container observations carry a restricted handle rather than the core menu.
@@ -22,11 +22,26 @@ module Rosegold::CivMC
     getter keys : MovementKeys
 
     # An address override changes the destination, never the API policy.
-    def initialize(address : String = DEFAULT_ADDRESS)
-      @bot = Rosegold::Bot.new(address)
+    # *offline* is a username for a server running `online-mode=false`, such as
+    # a local test server. It skips Microsoft authentication, so a server that
+    # authenticates players rejects it.
+    def initialize(address : String = DEFAULT_ADDRESS, offline : String? = nil)
+      identity = offline.try { |name| {uuid: Bot.offline_uuid(name).to_s, username: name} }
+      @bot = Rosegold::Bot.new(Rosegold::Client.new(address, offline: identity))
       @inventory = Inventory.new(@bot.inventory)
       @keys = MovementKeys.new(@bot.keys)
       forward_events
+    end
+
+    # Java's `UUID.nameUUIDFromBytes("OfflinePlayer:" + name)`, the UUID an
+    # offline-mode server assigns to *name*.
+    def self.offline_uuid(name : String) : UUID
+      unless name.matches?(/\A[A-Za-z0-9_]{1,16}\z/)
+        raise ArgumentError.new("Offline username must be 1 to 16 letters, digits, or underscores")
+      end
+      digest = OpenSSL::Digest.new("MD5")
+      digest << "OfflinePlayer:#{name}"
+      UUID.new(digest.final, variant: UUID::Variant::RFC4122, version: UUID::Version::V3)
     end
 
     private def copy_event(event : Rosegold::Event)
@@ -137,6 +152,12 @@ module Rosegold::CivMC
     # Connects and returns the restricted bot after spawning.
     def self.join_game(address : String = DEFAULT_ADDRESS, timeout_ticks : Int32 = 1200)
       new(address).join_game(timeout_ticks)
+    end
+
+    # Connects with the *offline* username described on `#initialize`, or
+    # authenticates when it is nil, and returns the restricted bot after spawning.
+    def self.join_game(address : String = DEFAULT_ADDRESS, timeout_ticks : Int32 = 1200, *, offline : String?)
+      new(address, offline).join_game(timeout_ticks)
     end
 
     # Connects and returns the restricted bot after spawning.

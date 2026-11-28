@@ -44,6 +44,26 @@ changing the namespace alone cannot establish rule compliance.
 Semantics here follow the core revision pinned in `shard.yml`, not a newer core.
 Check that revision before relying on timing or mining behavior from newer docs.
 
+Version 0.3.0 moves the core pin to `225f3dd`. Its core documents that
+`stop_digging` and `stop_using_hand` take effect when the next tick processes
+them, that a `use_hand` tap is dropped during an active use or a staged break,
+and that a held `start_digging` follows vanilla cadence. To tap after a break,
+call `stop_digging`; after a held use, call `stop_using_hand`; then wait one tick.
+The facade adds no new core methods.
+
+0.3.0 also adds `offline:` on the constructor and on `join_game` (named only) for
+`online-mode=false` test servers. Subclasses that define only
+`initialize(address : String)` keep working with `join_game` without `offline:`.
+An opt-in `require "rosegold-civmc/viewer"` adds `start_viewer(port: nil,
+textures: :vanilla) : String?` and `stop_viewer` for a human-only browser view.
+`start_viewer` returns only the URL, or `nil` if the listener did not start;
+invalid arguments or an invalid `ROSEGOLD_VIEWER_SECRET` raise `ArgumentError`.
+The pairing secret never reaches the script: the operator sets
+`ROSEGOLD_VIEWER_SECRET`, or a generated secret is printed only to a terminal.
+Call `stop_viewer` before starting again. rosegold-viewer 0.4 renders only 26.1
+(775) and 26.3 (777); other versions show as unsupported in the browser. Both
+additions are additive, and the viewer adds a `rosegold-viewer` dependency.
+
 From version 0.2.0, `elevator` accepts only the destination and optional
 `timeout_ticks`. Remove `cancellation:` from elevator calls. XP consumption
 still supports cancellation through `raise_level_with`.

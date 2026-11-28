@@ -117,16 +117,23 @@ members than the list names, so each row says where the match is exact.
 | 85 | Mods may download server information for later use (maps, schematics, replays), if not used to discover otherwise unknown information. Cave mode is allowed in the Nether only. | Mod | A bot cannot use this to read environmental data. |
 | 86 | Holographic build guides. | Mod | Reading world data or non-vanilla placement only for vanity builds that do not affect gameplay. `place_block_against` is vanilla placement and not this exception. |
 
-## Spectator viewer
+## Spectator and browser viewer
 
-`start_spectating` hands the world to a human's normal client on loopback. Rows
-L69 to L72 describe human-client features, but the snapshot does not say a
-viewer like this qualifies. Treat it as Open. The script must not read, act on,
-or log anything from it, and the operator should not expect it to be cleared.
+`start_spectating` hands the world to a human's normal client on loopback.
+`start_viewer` (opt-in through `require "rosegold-civmc/viewer"`) serves a
+read-only browser view on loopback through rosegold-viewer. Rows L69 to L72
+describe human-client features, but the snapshot does not say a viewer like
+either one qualifies. Treat both as Open. The maintainer treats the browser
+viewer as a human-only view, which is not staff approval. The script must not
+read, act on, or log anything from either, and the operator should not expect
+them to be cleared. The browser viewer's pairing secret authorizes its whole
+world feed; it comes from the operator through `ROSEGOLD_VIEWER_SECRET` or a
+terminal-only print, never from the script's API. That is a policy boundary:
+the facade does not stop deliberate code from reading the variable or the feed.
 
 ## Mining, using items, and combat
 
-These notes are for the pinned core, `d0e044d51`, not modern core. Newer core
+These notes are for the pinned core, `225f3dd`, not modern core. Newer core
 changes mining and attack timing, and `estimated_break_ticks` is excluded here.
 
 - `start_digging` holds the attack button. On the press, the raytrace selects a
@@ -134,13 +141,17 @@ changes mining and attack timing, and `estimated_break_ticks` is excluded here.
   The input can hit a reachable entity instead of the intended block, and a
   script that cannot see entities cannot rule that out.
 - `dig(ticks)` holds attack, waits that many client ticks (a tick wait, not a guarantee of ticks achieved), then
-  releases. `attack` is `dig 0`: one press and release.
+  releases. `attack` is `dig 0`: one press and release. Release is processed on
+  the next tick.
 - Use `start_digging`, check allowed state, then `stop_digging` in `ensure`, or
   a small bounded `dig`. Look at an operator-configured point first.
 - A timeout, a durability change, or an item entering the inventory does not
   prove a particular block broke. Write workflows that do not need that proof.
-- `use_hand` queues one tap and does not wait for a result. `start_using_hand`
-  holds use until `stop_using_hand`. Release in `ensure`.
+- `use_hand` queues one tap for the next tick and does not wait for a result.
+  An active use or a staged block break drops it. End a staged break with
+  `stop_digging` or an active held use with `stop_using_hand`, then wait one
+  tick. `start_using_hand` holds use until `stop_using_hand`. Release in
+  `ensure`.
 - Do not route a script around these limits with timing tricks or retries.
 
 ## Verification
