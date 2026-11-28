@@ -25,6 +25,20 @@ constructor for testing; changing the address does not change the API policy.
 Authentication uses Rosegold's Microsoft device-login flow. Keep its token cache
 private and out of version control.
 
+## Local testing without authentication
+
+For a local test server running `online-mode=false`, pass a username:
+
+```crystal
+bot = Rosegold::CivMC::Bot.new("localhost:25565", offline: "Player_1")
+```
+
+The username must be 1 to 16 letters, digits, or underscores. The facade derives
+the UUID an offline-mode server assigns (Java's
+`UUID.nameUUIDFromBytes("OfflinePlayer:" + name)`) and skips Microsoft
+authentication. A server that authenticates players rejects it, and it does not
+change the API policy. `Bot.join_game` takes the same `offline:` argument.
+
 ## What scripts can observe
 
 The [rules snapshot](server-rules/civmc.md) is a dated copy of Discord text, not
@@ -93,6 +107,60 @@ These helpers still need live verification for the server's current plugins.
 `start_spectating(port: 25566)` starts a loopback-only viewer;
 `stop_spectating` stops it. Stop the viewer in `ensure`. Scripts receive no relay
 or raw client object. Connect a normal Minecraft client to `localhost:25566`.
+
+## Browser viewer
+
+The browser viewer comes from [rosegold-viewer](https://github.com/RosegoldMC/rosegold-viewer)
+and is opt-in. It is not loaded by `require "rosegold-civmc"`:
+
+```crystal
+require "rosegold-civmc"
+require "rosegold-civmc/viewer"
+
+bot = Rosegold::CivMC::Bot.new("localhost:25565", offline: "Player_1")
+begin
+  bot.join_game
+  if url = bot.start_viewer
+    puts "Viewer: #{url}"
+  end
+  bot.wait_ticks(200)
+ensure
+  bot.stop_viewer
+  bot.disconnect("Script finished") if bot.connected?
+end
+```
+
+`start_viewer(port: nil, textures: :vanilla)` serves on loopback only and is
+read-only: it never takes control of the bot. It returns the URL, or `nil` if the
+listener did not start, for example because the port is taken. Invalid
+arguments, such as a port outside 1 to 65535, raise `ArgumentError`. Calling it
+again before `stop_viewer` raises, so call `stop_viewer` before starting again.
+The viewer needs its calls on the bot's scheduler thread, so call `start_viewer`
+and `stop_viewer` from the script's own fiber, not another thread. The browser
+downloads textures from a CDN.
+
+The browser asks for a pairing secret, which the script never receives. Pairing
+with it authorizes the whole world feed (chunks, entities, and the HUD), so it is
+for the operator only. There are two ways to get it:
+
+- Set `ROSEGOLD_VIEWER_SECRET` to 64 lowercase hex characters (for example,
+  `openssl rand -hex 32`) to keep the same secret across restarts. The facade
+  then prints nothing. Pass a fixed `port:` for a URL that stays the same, or
+  print the returned URL, which is not secret. A set but invalid value raises
+  `ArgumentError` without echoing it.
+- Leave it unset. The viewer then generates a secret and prints the URL and
+  secret to stdout only when stdout is a terminal. With stdout redirected, it
+  prints nothing, so set the variable to be able to pair.
+
+rosegold-viewer 0.4 renders only Minecraft 26.1 (protocol 775) and 26.3
+(protocol 777). On other versions the facade can join, the browser shows the
+version as unsupported.
+
+The maintainer treats the viewer as a human-only view. The script must not read,
+act on, or log anything it shows, and must not read or set `ROSEGOLD_VIEWER_SECRET`.
+Like the rest of the facade, this is a policy boundary, not a sandbox: it does
+not stop code that deliberately reads the environment or connects to the
+viewer itself. This library does not claim staff approval.
 
 ## Development
 
