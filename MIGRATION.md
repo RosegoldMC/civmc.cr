@@ -22,7 +22,20 @@ to this shard does not make a script legal. Go through the
 
 ## Unreleased
 
-Docs only. The guides now state that `dig(ticks)` holds attack for `ticks`
+`dig(ticks, block, face = nil)` and `start_digging(block, face = nil)` take a
+`Rosegold::Vec3i` and aim at the center of one face. An explicit `BlockFace`
+(`Bottom`, `Top`, `North`, `South`, `West`, or `East`) picks that face. Without
+one, the face comes from the coordinate and the bot's own eye position only: Top
+or Bottom when the eye is over or under the block's footprint, otherwise the side
+facing the eye on the axis with the larger offset (x wins a tie). Pass a face for
+floor blocks. Nothing checks that the face is uncovered: a block in front of it
+can be hit instead, and if the target is air the attack ray continues to
+whatever lies behind it. `place_block_against(block)` now defaults to the top face.
+`move_to` can raise `Rosegold::Physics::MovementStuck` when the path runs
+straight into a trunk or the target is inside one, so cut obstructing logs before
+stepping into a trunk cell.
+
+The guides now state that `dig(ticks)` holds attack for `ticks`
 tick waits and keeps going after a break, that mining and placing use the
 selected main-hand item, that the facade's `use_hand` and `start_using_hand`
 default to `:main_hand` with no automatic off-hand fallback, and that

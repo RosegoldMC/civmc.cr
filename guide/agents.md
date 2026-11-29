@@ -41,9 +41,26 @@ application resolves this repository's core pin (`225f3dd`).
   health, hunger, effects, EXP, boss bars, server chat, kick reasons, joins and
   leaves, and the tab list. See the [observation checklist](bot-legality.md#what-a-bot-may-read-l67-to-73)
   for extra event fields and menu data that are still Open.
-- For mining, aim at a configured point, then use held `start_digging`, check
-  allowed state, and `stop_digging` in `ensure`. A simple bounded `dig(ticks)` is
+- For mining, aim at a configured point or block, then use held `start_digging`,
+  check allowed state, and `stop_digging` in `ensure`. A simple bounded `dig(ticks)` is
   fine. `estimated_break_ticks` is not exposed.
+- `dig(ticks, block, face = nil)` and `start_digging(block, face = nil)` take a
+  `Rosegold::Vec3i` and aim at the center of one face. Pass a `BlockFace` to
+  choose it (`:top` for floor blocks). Without one: Top or Bottom when the eye is
+  over or under the block's footprint, otherwise the side facing the eye on the
+  axis with the larger offset from the block center (x wins a tie), which suits
+  trunks, columns, and walls seen from the front; pass the exposed face otherwise.
+  The aim point comes only from that coordinate and the bot's own eye position,
+  and the call does not check that the block exists, is reachable, or that the
+  face is uncovered. A block between the eye and the face can be hit instead; if the target is air, the attack ray continues to
+  whatever lies behind it.
+- `place_block_against(block, face = :top)`. `BlockFace` members: `Bottom`, `Top`,
+  `North`, `South`, `West`, `East`.
+- `move_to` can raise `Rosegold::Physics::MovementStuck` when the path runs
+  straight into a trunk or the target is inside one. It counts consecutive ticks
+  moving less than 0.001 blocks; a glancing path slides around, and
+  `stuck_timeout_ticks <= 0` disables the check. Cut obstructing logs before
+  stepping into a trunk cell.
 - `dig(ticks)` holds attack for `ticks` tick waits (a wait can time out), then
   releases. It has no `ensure`: if a wait raises, its own release is skipped and
   attack may stay held (a takeover or lifecycle reset can also clear it). It does
