@@ -436,7 +436,15 @@ module Rosegold::CivMC
       nil
     end
 
-    # Performs move to through the core DSL without returning internals.
+    # Walks straight toward *location* and waits for arrival. Steering and arrival
+    # use only x and z: a `Vec3d` gives the exact x and z and its y is ignored, and
+    # a `Vec3i` means the column center (x + 0.5, z + 0.5). The bot does not climb
+    # or descend to a height; steps and gravity act on their own, and jumps are up
+    # to the script. Raises `Rosegold::Physics::MovementStuck` after
+    # *stuck_timeout_ticks* consecutive stuck ticks; 0 or less disables the check.
+    # Returns without raising, possibly without arriving, when physics is paused at
+    # the call, a manual control grant is active or arrives, another move replaces
+    # the goal, or the connection ends. A pause during the move does not end it.
     def move_to(location : Rosegold::Vec3d | Rosegold::Vec3i, stuck_timeout_ticks : Int32 = 60) : Nil
       @bot.move_to(location, stuck_timeout_ticks)
       nil
@@ -490,7 +498,11 @@ module Rosegold::CivMC
       nil
     end
 
-    # Sets hotbar selection through the vanilla controls.
+    # Selects the main-hand hotbar slot, numbered 1 through 9. Mining, placing, and
+    # main-hand item use act on this slot's item, so select it first, e.g.
+    # `bot.inventory.pick!("iron_axe")`. Raises `ArgumentError` for other values
+    # from 0 to 255 and `OverflowError` for integers outside that range. The write
+    # is ignored with a warning while a manual controller holds control.
     def hotbar_selection=(value : Int)
       @bot.hotbar_selection=(value.to_u8)
     end
@@ -513,19 +525,25 @@ module Rosegold::CivMC
       nil
     end
 
-    # Performs start using hand through the core DSL without returning internals.
+    # Holds use with *hand* until `#stop_using_hand`. *hand* defaults to
+    # `:main_hand`; pass `:off_hand` explicitly. There is no automatic off-hand
+    # fallback here.
     def start_using_hand(hand : Rosegold::Hand = :main_hand) : Nil
       @bot.start_using_hand(hand)
       nil
     end
 
-    # Performs use hand through the core DSL without returning internals.
+    # Queues one use tap with *hand*, optionally aiming at *target* first. *hand*
+    # defaults to `:main_hand`; pass `:off_hand` explicitly. There is no automatic
+    # off-hand fallback here.
     def use_hand(target : Rosegold::Vec3d | Rosegold::Look | Nil = nil, hand : Rosegold::Hand = :main_hand) : Nil
       @bot.use_hand(target, hand)
       nil
     end
 
-    # Performs place block against through the core DSL without returning internals.
+    # Aims at *face* of *block* and queues one main-hand use. The item to place must
+    # already be in the selected hotbar slot. It does not wait for the server and
+    # returns no result, so confirm through permitted state.
     def place_block_against(block : Rosegold::Vec3i, face : ::BlockFace) : Nil
       @bot.place_block_against(block, face)
       nil
@@ -561,13 +579,26 @@ module Rosegold::CivMC
       nil
     end
 
-    # Performs start digging through the core DSL without returning internals.
+    # Optionally aims at *target*, then holds attack until `#stop_digging`. The
+    # main-hand item sets break time. The hold does not end when a block breaks;
+    # see `#dig`.
     def start_digging(target : Rosegold::Vec3d | Rosegold::Look | Nil = nil) : Nil
       @bot.start_digging(target)
       nil
     end
 
-    # Performs dig through the core DSL without returning internals.
+    # Optionally aims at *target*, holds attack for *ticks* tick waits (a wait can
+    # time out), then releases. There is no `ensure`: if a wait raises, this
+    # release is skipped and attack may stay held. It does not release when a
+    # block breaks. After a staged survival FINISH the hold waits 5 eligible
+    # ticks; creative breaks wait too. After an instant survival break it can
+    # start the next block on the next eligible tick, or retry the same block if
+    # the server refuses the break. In survival or adventure, a held press on air
+    # or nothing is a miss with a ten-tick wait. A fresh press is dropped during an
+    # active item use, with a piercing weapon in the main hand, or during a miss
+    # wait; those states pause a held attack. Adventure mode digs only with
+    # `can_break`. The main-hand item sets break time (vanilla rules); there is no
+    # break-time estimate here.
     def dig(ticks : Int32, target : Rosegold::Vec3d | Rosegold::Look | Nil = nil) : Nil
       @bot.dig(ticks, target)
       nil
@@ -584,13 +615,14 @@ module Rosegold::CivMC
       @bot.auto_respawn=(value)
     end
 
-    # Moves to caller-provided horizontal coordinates.
+    # Walks to the exact *x* and *z*. Raises and returns like `#move_to(location)`.
     def move_to(x : Float, z : Float, stuck_timeout_ticks : Int32 = 60) : Nil
       @bot.move_to(x, z, stuck_timeout_ticks)
       nil
     end
 
-    # Moves to the center of a caller-provided block column.
+    # Walks to the column center (x + 0.5, z + 0.5). Raises and returns like
+    # `#move_to(location)`.
     def move_to(x : Int, z : Int, stuck_timeout_ticks : Int32 = 60) : Nil
       @bot.move_to(x, z, stuck_timeout_ticks)
       nil

@@ -20,6 +20,17 @@ current first-party copy, and no staff approval is implied. Moving
 to this shard does not make a script legal. Go through the
 [bot legality checklist](guide/bot-legality.md) for each script.
 
+## Unreleased
+
+Docs only. The guides now state that `dig(ticks)` holds attack for `ticks`
+tick waits and keeps going after a break, that mining and placing use the
+selected main-hand item, that the facade's `use_hand` and `start_using_hand`
+default to `:main_hand` with no automatic off-hand fallback, and that
+`hotbar_selection=` takes 1 through 9. `move_to` doc comments now state that
+the target y is ignored and when the call returns without arriving. Core
+recipes that use `block_at`, `world`, `client`, `entities`, or
+`estimated_break_ticks` do not compile through the facade.
+
 ## Calls that need review
 
 | Existing use | Migration |
