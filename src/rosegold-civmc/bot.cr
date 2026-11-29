@@ -541,10 +541,10 @@ module Rosegold::CivMC
       nil
     end
 
-    # Aims at *face* of *block* and queues one main-hand use. The item to place must
-    # already be in the selected hotbar slot. It does not wait for the server and
-    # returns no result, so confirm through permitted state.
-    def place_block_against(block : Rosegold::Vec3i, face : ::BlockFace) : Nil
+    # Aims at *face* of *block* (default `:top`) and queues one main-hand use. The
+    # item to place must already be in the selected hotbar slot. It does not wait
+    # for the server and returns no result, so confirm through permitted state.
+    def place_block_against(block : Rosegold::Vec3i, face : ::BlockFace = ::BlockFace::Top) : Nil
       @bot.place_block_against(block, face)
       nil
     end
@@ -579,11 +579,31 @@ module Rosegold::CivMC
       nil
     end
 
+    # Aims at the center of *face* of *block*, then holds attack until
+    # `#stop_digging`. Without *face* it picks one as `#dig(ticks, block, face)`
+    # does. The aim point is geometry only.
+    def start_digging(block : Rosegold::Vec3i, face : ::BlockFace? = nil) : Nil
+      @bot.start_digging(self.class.dig_point(block, face, @bot.eyes))
+      nil
+    end
+
     # Optionally aims at *target*, then holds attack until `#stop_digging`. The
     # main-hand item sets break time. The hold does not end when a block breaks;
     # see `#dig`.
     def start_digging(target : Rosegold::Vec3d | Rosegold::Look | Nil = nil) : Nil
       @bot.start_digging(target)
+      nil
+    end
+
+    # Aims at the center of *face* of *block*, then holds attack for *ticks* tick
+    # waits as `#dig(ticks, target)` does. Without *face*: Top or Bottom when the
+    # eye is over or under the block's footprint, otherwise the side facing the eye
+    # on the axis with the larger offset (x wins a tie). The point comes only from
+    # *block*, *face*, and the bot's own eye position, so it does not check that
+    # the block exists, is reachable, or that the face is uncovered. A block
+    # between the eye and the face can be hit instead.
+    def dig(ticks : Int32, block : Rosegold::Vec3i, face : ::BlockFace? = nil) : Nil
+      @bot.dig(ticks, self.class.dig_point(block, face, @bot.eyes))
       nil
     end
 
@@ -638,6 +658,25 @@ module Rosegold::CivMC
     def look(&block : Rosegold::Look -> Rosegold::Look) : Nil
       @bot.look(&block)
       nil
+    end
+
+    # Face of *block* chosen for *eye* from geometry alone; see `#dig(ticks, block, face)`.
+    protected def self.auto_face(block : Rosegold::Vec3i, eye : Rosegold::Vec3d) : ::BlockFace
+      offset = eye - block.centered_3d
+      if offset.x.abs < 0.5 && offset.z.abs < 0.5
+        offset.y >= 0 ? ::BlockFace::Top : ::BlockFace::Bottom
+      elsif offset.x.abs >= offset.z.abs
+        offset.x > 0 ? ::BlockFace::East : ::BlockFace::West
+      else
+        offset.z > 0 ? ::BlockFace::South : ::BlockFace::North
+      end
+    end
+
+    # Center of the chosen face, or the block center when the eye sits on that
+    # point and a look toward it would have no direction.
+    protected def self.dig_point(block : Rosegold::Vec3i, face : ::BlockFace?, eye : Rosegold::Vec3d) : Rosegold::Vec3d
+      point = (face || auto_face(block, eye)) + block
+      (eye - point).len_sq < 1e-12 ? block.centered_3d : point
     end
 
     # The bot's own eye position.

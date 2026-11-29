@@ -21,6 +21,10 @@ CASES = {
     "join_return": ("bot.join_game.client", "undefined method 'client'"),
     "join_yield": ("bot.join_game { |connected| connected.client }", "undefined method 'client'"),
     "future_core_method": ("class Rosegold::Bot\n  def new_unrestricted_method\n    client\n  end\nend\nbot.new_unrestricted_method", "undefined method 'new_unrestricted_method'"),
+    "block_dig_face_helper": ("Rosegold::CivMC::Bot.auto_face(Rosegold::Vec3i.new(0, 0, 0), bot.eyes)", "protected method 'auto_face'"),
+    "block_dig_point_helper": ("Rosegold::CivMC::Bot.dig_point(Rosegold::Vec3i.new(0, 0, 0), nil, bot.eyes)", "protected method 'dig_point'"),
+    "block_dig_return": ("bot.dig(5, Rosegold::Vec3i.new(0, 0, 0)).client", "undefined method 'client' for Nil"),
+    "block_start_digging_return": ("bot.start_digging(Rosegold::Vec3i.new(0, 0, 0)).client", "undefined method 'client' for Nil"),
     "entities": ("bot.entities", "undefined method 'entities'"),
     "raw_emit": ("bot.emit_event(Rosegold::Event::RawPacket.new(Bytes.empty))", "undefined method 'emit_event'"),
     "raw_off": ("bot.off(Rosegold::Event::RawPacket, UUID.random)", "not Rosegold::Event::RawPacket.class"),
@@ -72,6 +76,19 @@ bot.on(Rosegold::Event::HealthChanged) { |event| puts event.health }
 bot.start_using_hand(:main_hand)
 bot.use_hand(hand: :off_hand)
 bot.place_block_against(Rosegold::Vec3i.new(0, 0, 0), :top)
+bot.place_block_against(Rosegold::Vec3i.new(0, 0, 0))
+bot.dig(5, Rosegold::Vec3i.new(0, 0, 0))
+bot.dig(5, Rosegold::Vec3i.new(0, 0, 0), :top)
+bot.dig(5, Rosegold::Vec3i.new(0, 0, 0), BlockFace::North)
+bot.dig(5, Rosegold::Vec3i.new(0, 0, 0), nil)
+bot.dig(5, Rosegold::Vec3d.new(0.5, 0.5, 0.5))
+bot.dig(5, nil)
+bot.dig(5)
+bot.start_digging(Rosegold::Vec3i.new(0, 0, 0))
+bot.start_digging(Rosegold::Vec3i.new(0, 0, 0), :east)
+bot.start_digging(Rosegold::Vec3i.new(0, 0, 0), nil)
+bot.start_digging(nil)
+bot.start_digging
 bot.keys.press(:forward)
 bot.keys.release(:forward)
 bot.keys.state = :forward

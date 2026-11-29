@@ -7,7 +7,62 @@ class Rosegold::CivMC::Bot
   end
 end
 
+class Rosegold::CivMC::Bot
+  def self.test_auto_face(block, eye)
+    auto_face(block, eye)
+  end
+
+  def self.test_dig_point(block, face, eye)
+    dig_point(block, face, eye)
+  end
+end
+
 describe Rosegold::CivMC::Bot do
+  it "aims block digs at the side of a trunk facing a bot beside it" do
+    eye = Rosegold::Vec3d.new(11.5, 65.62, -2.5)
+    (64..67).each do |y|
+      Rosegold::CivMC::Bot.test_auto_face(Rosegold::Vec3i.new(10, y, -3), eye).should eq(BlockFace::East)
+    end
+    Rosegold::CivMC::Bot.test_dig_point(Rosegold::Vec3i.new(10, 64, -3), nil, eye).should eq(Rosegold::Vec3d.new(11.0, 64.5, -2.5))
+    Rosegold::CivMC::Bot.test_auto_face(Rosegold::Vec3i.new(10, 64, -3), Rosegold::Vec3d.new(10.5, 65.62, -0.5)).should eq(BlockFace::South)
+    Rosegold::CivMC::Bot.test_auto_face(Rosegold::Vec3i.new(10, 64, -3), Rosegold::Vec3d.new(8.5, 65.62, -2.5)).should eq(BlockFace::West)
+    Rosegold::CivMC::Bot.test_auto_face(Rosegold::Vec3i.new(10, 64, -3), Rosegold::Vec3d.new(10.5, 65.62, -4.5)).should eq(BlockFace::North)
+  end
+
+  it "aims block digs at top or bottom only when the eye is within the footprint" do
+    block = Rosegold::Vec3i.new(10, 66, -3)
+    Rosegold::CivMC::Bot.test_auto_face(block, Rosegold::Vec3d.new(10.5, 65.62, -2.5)).should eq(BlockFace::Bottom)
+    Rosegold::CivMC::Bot.test_auto_face(block, Rosegold::Vec3d.new(10.2, 69.0, -2.8)).should eq(BlockFace::Top)
+    Rosegold::CivMC::Bot.test_auto_face(block, Rosegold::Vec3d.new(10.5, 66.5, -2.5)).should eq(BlockFace::Top)
+    Rosegold::CivMC::Bot.test_auto_face(block, Rosegold::Vec3d.new(11.0, 69.0, -2.5)).should eq(BlockFace::East)
+    Rosegold::CivMC::Bot.test_dig_point(block, nil, Rosegold::Vec3d.new(10.5, 65.62, -2.5)).should eq(Rosegold::Vec3d.new(10.5, 66.0, -2.5))
+  end
+
+  it "breaks block dig axis ties toward x and follows the larger offset" do
+    block = Rosegold::Vec3i.new(10, 64, -3)
+    Rosegold::CivMC::Bot.test_auto_face(block, Rosegold::Vec3d.new(11.5, 65.62, -1.5)).should eq(BlockFace::East)
+    Rosegold::CivMC::Bot.test_auto_face(block, Rosegold::Vec3d.new(9.5, 63.0, -3.5)).should eq(BlockFace::West)
+    Rosegold::CivMC::Bot.test_auto_face(block, Rosegold::Vec3d.new(11.5, 65.62, -1.49)).should eq(BlockFace::South)
+    Rosegold::CivMC::Bot.test_auto_face(block, Rosegold::Vec3d.new(11.51, 65.62, -1.5)).should eq(BlockFace::East)
+  end
+
+  it "aims block digs at an explicit face regardless of the eye" do
+    block = Rosegold::Vec3i.new(10, 64, -3)
+    eye = Rosegold::Vec3d.new(11.5, 65.62, -2.5)
+    Rosegold::CivMC::Bot.test_dig_point(block, BlockFace::Top, eye).should eq(Rosegold::Vec3d.new(10.5, 65.0, -2.5))
+    Rosegold::CivMC::Bot.test_dig_point(block, BlockFace::North, eye).should eq(Rosegold::Vec3d.new(10.5, 64.5, -3.0))
+    Rosegold::CivMC::Bot.test_dig_point(block, BlockFace::West, eye).should eq(Rosegold::Vec3d.new(10.0, 64.5, -2.5))
+  end
+
+  it "aims block digs at the center when the eye sits on the face point" do
+    block = Rosegold::Vec3i.new(10, 64, -3)
+    center = Rosegold::Vec3d.new(10.5, 64.5, -2.5)
+    Rosegold::CivMC::Bot.test_dig_point(block, nil, Rosegold::Vec3d.new(10.5, 65.0, -2.5)).should eq(center)
+    Rosegold::CivMC::Bot.test_dig_point(block, nil, Rosegold::Vec3d.new(11.0, 64.5, -2.5)).should eq(center)
+    Rosegold::CivMC::Bot.test_dig_point(block, BlockFace::South, Rosegold::Vec3d.new(10.5, 64.5, -2.0 + 1e-7)).should eq(center)
+    Rosegold::CivMC::Bot.test_dig_point(block, BlockFace::South, Rosegold::Vec3d.new(10.5, 64.5, -1.9)).should eq(Rosegold::Vec3d.new(10.5, 64.5, -2.0))
+  end
+
   it "keeps the default server when no override is supplied" do
     bot = Rosegold::CivMC::Bot.new
     bot.host.should eq("play.civmc.net")

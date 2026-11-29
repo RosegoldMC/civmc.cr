@@ -68,6 +68,31 @@ Human-client mapping and rendering exceptions do not permit environmental data
 to feed bot decisions. No staff approval is implied, and rules may have changed
 since the snapshot. Check CivMC's current rules before you run a script.
 
+## Mining and placing
+
+`dig(ticks, block, face = nil)` and `start_digging(block, face = nil)` take a
+`Rosegold::Vec3i` and aim at the center of one face of that block. Pass a
+`BlockFace` to choose it, for example `:top` for a block in the floor. Without
+one, the face comes from the block coordinate and the bot's own eye position:
+Top or Bottom when the eye is over or under the block's footprint, otherwise the
+side facing the eye on the axis where the eye is farther from the block center
+(x wins a tie). That suits trunks, columns, and walls seen from the front; pass
+the exposed face otherwise. The aim point uses nothing from the world, so the
+call does not check that the block exists, is reachable, or that
+the face is uncovered. A block between the eye and the chosen face can be
+hit instead, and if the target is air the attack ray continues to whatever lies
+behind it.
+The `Vec3d`, `Look`, and `nil` overloads are unchanged.
+
+`place_block_against(block, face = :top)` aims at one face. `BlockFace` members
+are `Bottom`, `Top`, `North`, `South`, `West`, and `East`.
+
+`move_to` can raise `Rosegold::Physics::MovementStuck` when the path runs
+straight into a trunk or the target is inside one. It counts consecutive ticks in
+which the bot moves less than 0.001 blocks; a glancing path slides around the
+trunk, and `stuck_timeout_ticks <= 0` disables the check. Cut obstructing logs
+before stepping into a trunk cell.
+
 ## Events
 
 `on`, `off`, `once`, and `wait_for` accept only these event types:
