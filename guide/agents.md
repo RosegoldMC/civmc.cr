@@ -43,8 +43,36 @@ application resolves this repository's core pin (`225f3dd`).
   for extra event fields and menu data that are still Open.
 - For mining, aim at a configured point, then use held `start_digging`, check
   allowed state, and `stop_digging` in `ensure`. A simple bounded `dig(ticks)` is
-  fine. `estimated_break_ticks` is not exposed. A timeout, a durability change,
-  or a pickup does not show which block broke.
+  fine. `estimated_break_ticks` is not exposed.
+- `dig(ticks)` holds attack for `ticks` tick waits (a wait can time out), then
+  releases. It has no `ensure`: if a wait raises, its own release is skipped and
+  attack may stay held (a takeover or lifecycle reset can also clear it). It does
+  not release when the block breaks. An eligible tick below is one with attack
+  held on a non-air block the bot may mine, and no miss wait, active item use, or
+  piercing weapon in the main hand.
+  - After a staged survival FINISH, the hold waits 5 eligible ticks before the
+    next START. Creative breaks wait too; the press tick can count as the first.
+  - After an instant survival break, the hold can start the next block on the
+    next eligible tick. It can retry the same block if that block stays or
+    becomes targetable again, e.g. when the server refuses the break.
+  - Air is never dug. In survival or adventure, an accepted fresh press on air or
+    on nothing is a miss: a ten-tick wait that counts the press tick, so nine
+    more ticks without START.
+  - A fresh press is dropped during an active item use, with a piercing weapon
+    such as a spear in the main hand, or during a miss wait. Those states pause a
+    held attack, which resumes once eligible. In adventure mode the bot digs only
+    with `can_break` on the held item.
+- Choose `ticks` long enough for the target and short enough to end before the
+  next block would break. Break time follows vanilla rules and depends on the
+  main-hand item (<https://minecraft.wiki/w/Breaking>); the facade has no
+  break-time estimate. Select the item first, e.g.
+  `bot.inventory.pick!("iron_axe")`. `place_block_against` also uses the main
+  hand. `use_hand` and `start_using_hand` default to `:main_hand` and take an
+  explicit `:off_hand`; the facade has no automatic off-hand fallback.
+- `hotbar_selection=` takes 1 through 9. Other values from 0 to 255 raise
+  `ArgumentError`; integers outside that range raise `OverflowError` first. The
+  write is ignored with a warning while a manual controller holds control.
+- A timeout, a durability change, or a pickup does not show which block broke.
 - Held `start_digging` can hit a reachable entity instead of the
   intended block.
   Conservative advice, not source text: keep the bot out of combat. L77 bans

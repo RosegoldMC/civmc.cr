@@ -52,8 +52,10 @@ Use `tab_list`, `boss_bar_states`, and `disconnect_reason` for those observation
 The facade composes `Rosegold::Bot` and explicitly exposes reviewed operations.
 Inventory and container wrappers do not expose their client or the unrestricted core menu. They return
 restricted wrappers instead.
-There is no `client`, `world`, block/entity query, raw packet subscription,
-gamemode getter, recipe registry, mining-time inspection, or pick-block helper.
+There is no `client`, `world`, `block_at`, `entities`, `estimated_break_ticks`,
+other block/entity query, raw packet subscription, gamemode getter, recipe
+registry, or pick-block helper. Core rosegold recipes that use those do not
+compile through the facade.
 
 Forbidden calls fail during Crystal compilation. Compile-failure tests cover
 nested handles, callbacks, connection returns, and newly added core methods.

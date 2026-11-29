@@ -140,9 +140,15 @@ changes mining and attack timing, and `estimated_break_ticks` is excluded here.
   reached entity or block. An entity is attacked, and a block starts breaking.
   The input can hit a reachable entity instead of the intended block, and a
   script that cannot see entities cannot rule that out.
-- `dig(ticks)` holds attack, waits that many client ticks (a tick wait, not a guarantee of ticks achieved), then
-  releases. `attack` is `dig 0`: one press and release. Release is processed on
-  the next tick.
+- `dig(ticks)` holds attack for `ticks` tick waits (a wait can time out, so this
+  is not a guarantee of ticks achieved), then releases; the release is processed
+  on the next tick. `attack` is `dig 0`: one press and release. `dig` has no
+  `ensure`: if a wait raises, its own release is skipped and attack may stay
+  held (a takeover or lifecycle reset can also clear it).
+- The hold does not end when a block breaks. It can move on to the next non-air
+  block under the crosshair, or retry the same block if the server refuses the
+  break. Bound `ticks` so the hold ends before an unintended block breaks. The [agent guide](agents.md#writing-a-script) has the
+  full timing and held-item rules.
 - Use `start_digging`, check allowed state, then `stop_digging` in `ensure`, or
   a small bounded `dig`. Look at an operator-configured point first.
 - A timeout, a durability change, or an item entering the inventory does not
