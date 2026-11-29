@@ -85,13 +85,34 @@ behind it.
 The `Vec3d`, `Look`, and `nil` overloads are unchanged.
 
 `place_block_against(block, face = :top)` aims at one face. `BlockFace` members
-are `Bottom`, `Top`, `North`, `South`, `West`, and `East`.
+are `Bottom`, `Top`, `North`, `South`, `West`, and `East`. `BlockFace` is a
+top-level enum: write `BlockFace::Top` or the symbol `:top`, never
+`Rosegold::BlockFace`.
+
+Each call below is independent; its comment gives the starting position and
+selected item. Size each hold to the break: an unenchanted iron axe, used on
+the ground in survival, breaks an oak log in 10 ticks (Efficiency or Haste make
+it faster). After a break the held attack skips five eligible ticks, then
+starts on whatever the ray hits next (dirt behind the log, the next log up), so
+hold the break time plus 1 to 4 ticks.
+
+```crystal
+# Feet at (11, 64, 20), unenchanted iron axe selected: cut the side of the log to the west.
+bot.dig(12, Rosegold::Vec3i.new(10, 64, 20), BlockFace::East)
+
+# Feet at (10, 64, 20) in the cleared trunk cell, unenchanted iron axe selected: cut the log overhead.
+bot.dig(12, Rosegold::Vec3i.new(10, 66, 20), :bottom)
+
+# Feet at (11, 64, 20), sapling selected, (10, 64, 20) empty: plant on the dirt.
+bot.place_block_against(Rosegold::Vec3i.new(10, 63, 20), :top)
+```
 
 `move_to` can raise `Rosegold::Physics::MovementStuck` when the path runs
 straight into a trunk or the target is inside one. It counts consecutive ticks in
 which the bot moves less than 0.001 blocks; a glancing path slides around the
-trunk, and `stuck_timeout_ticks <= 0` disables the check. Cut obstructing logs
-before stepping into a trunk cell.
+trunk, and `stuck_timeout_ticks <= 0` disables the check. The bot is two blocks
+tall, so before it steps into a trunk cell both the feet-level log and the
+head-level log above it must be gone. Cutting only the lower one still blocks it.
 
 ## Events
 

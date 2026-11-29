@@ -32,8 +32,9 @@ floor blocks. Nothing checks that the face is uncovered: a block in front of it
 can be hit instead, and if the target is air the attack ray continues to
 whatever lies behind it. `place_block_against(block)` now defaults to the top face.
 `move_to` can raise `Rosegold::Physics::MovementStuck` when the path runs
-straight into a trunk or the target is inside one, so cut obstructing logs before
-stepping into a trunk cell.
+straight into a trunk or the target is inside one. The bot is two blocks tall, so
+cut both the feet-level and the head-level log before stepping into a trunk cell.
+`BlockFace` is top-level: write `BlockFace::Top` or `:top`.
 
 The guides now state that `dig(ticks)` holds attack for `ticks`
 tick waits and keeps going after a break, that mining and placing use the
@@ -53,7 +54,7 @@ recipes that use `block_at`, `world`, `client`, `entities`, or
 | `Rosegold::Event::ContainerOpened` | Subscribe to `Rosegold::CivMC::ContainerOpened`; its `menu` is restricted. |
 | Core `SpectateServer` setup | Use `start_spectating` and `stop_spectating`; stop in `ensure`. |
 | Gamemode, mining-time inspection, pick-block, direct recipe-registry access | Not exposed. Use the supported action DSL and inventory outcomes. |
-| Mining-time estimates (`estimated_break_ticks`) | Not exposed. Use held `start_digging` with `stop_digging` in `ensure`, or a bounded `dig`, at a configured target. A timeout, durability change, or pickup does not show which block broke. |
+| Mining-time estimates (`estimated_break_ticks`) | Not exposed. Use held `start_digging` with `stop_digging` in `ensure`, or a bounded `dig`, at a configured target. A durability drop arrives with the server's slot update, at least one round trip after the hit, so wait a bounded few ticks. It is a wear cue, not proof of a break: it shows the tool broke a block with nonzero hardness or hit an entity, and a delayed earlier update can land in the window. A pickup shows that something dropped. Neither shows which block, and a missing drop is unconfirmed (Unbreaking, creative mode, or an update still on its way). |
 | `attack`, `dig`, and `start_digging` near players | They are the attack button and can hit a reachable entity instead of the intended block. Do not use them in combat. See the checklist. |
 | Custom elevator/XP loops | Consider `elevator` or `raise_level_with`; read their preconditions and result semantics first. |
 
