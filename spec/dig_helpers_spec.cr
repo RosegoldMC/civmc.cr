@@ -1,0 +1,99 @@
+require "spec"
+require "../src/rosegold-civmc"
+
+class Rosegold::CivMC::Bot
+  def self.test_cell_arrival?(start, feet, x, z, tolerance)
+    cell_arrival?(start, feet, x, z, tolerance)
+  end
+
+  def self.test_hold_ticks(estimate, cap_ticks)
+    hold_ticks(estimate, cap_ticks)
+  end
+
+  def self.test_tool_identity(slot)
+    tool_identity(slot)
+  end
+end
+
+private def pickaxe(damage : UInt32, repair_cost : UInt32 = 0_u32)
+  components = Hash(String, Rosegold::DataComponent).new
+  components["damage"] = Rosegold::DataComponents::Damage.new(damage)
+  components["repair_cost"] = Rosegold::DataComponents::RepairCost.new(repair_cost)
+  Rosegold::Slot.new(1_u32, 800_u32, components)
+end
+
+describe "dig_until_wear" do
+  it "needs a cap or a block name" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    expect_raises(ArgumentError) { bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0)) }
+  end
+
+  it "rejects negative late_ticks" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    expect_raises(ArgumentError) { bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), cap_ticks: 5, late_ticks: -1) }
+  end
+
+  it "rejects a nonpositive cap before pressing" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    expect_raises(ArgumentError) { bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), cap_ticks: 0) }
+    expect_raises(ArgumentError) { bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), block_name: "stone", cap_ticks: -1) }
+  end
+
+  it "does not dig an unbreakable named block even with a cap" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), block_name: "bedrock", cap_ticks: 5).should eq(Rosegold::CivMC::DigCue::NotDiggable)
+    bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), block_name: "bedrock", on_ground: false, submerged: true).should eq(Rosegold::CivMC::DigCue::NotDiggable)
+  end
+
+  it "does not dig an unbreakable block" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), block_name: "bedrock").should eq(Rosegold::CivMC::DigCue::NotDiggable)
+  end
+
+  it "reports no tool for an empty hand" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), cap_ticks: 5).should eq(Rosegold::CivMC::DigCue::NoTool)
+  end
+end
+
+describe "dig_until_wear hold length" do
+  it "taps an instant break for one tick without a cap" do
+    Rosegold::CivMC::Bot.test_hold_ticks(1, nil).should eq(1)
+  end
+
+  it "lets an explicit cap override the tap" do
+    Rosegold::CivMC::Bot.test_hold_ticks(1, 20).should eq(20)
+  end
+
+  it "uses the cap, or the estimate plus 8" do
+    Rosegold::CivMC::Bot.test_hold_ticks(10, nil).should eq(18)
+    Rosegold::CivMC::Bot.test_hold_ticks(10, 4).should eq(4)
+    Rosegold::CivMC::Bot.test_hold_ticks(nil, 7).should eq(7)
+  end
+end
+
+describe "dig_until_wear tool identity" do
+  it "ignores damage and sees other component changes" do
+    identity = Rosegold::CivMC::Bot.test_tool_identity(pickaxe(3_u32))
+    Rosegold::CivMC::Bot.test_tool_identity(pickaxe(9_u32)).should eq(identity)
+    Rosegold::CivMC::Bot.test_tool_identity(pickaxe(3_u32, 1_u32)).should_not eq(identity)
+  end
+end
+
+describe "move_to_cell arrival" do
+  start = Rosegold::Vec3d.new(0.5, 64.0, 0.5)
+
+  it "measures horizontal distance to the column center" do
+    Rosegold::CivMC::Bot.test_cell_arrival?(start, Rosegold::Vec3d.new(3.57, 64.0, 2.57), 3, 2, 0.1).should be_true
+    Rosegold::CivMC::Bot.test_cell_arrival?(start, Rosegold::Vec3d.new(3.58, 64.0, 2.58), 3, 2, 0.1).should be_false
+  end
+
+  it "ignores height within half a block of the start" do
+    Rosegold::CivMC::Bot.test_cell_arrival?(start, Rosegold::Vec3d.new(3.5, 63.5, 2.5), 3, 2, 0.1).should be_true
+    Rosegold::CivMC::Bot.test_cell_arrival?(start, Rosegold::Vec3d.new(3.5, 65.0, 2.5), 3, 2, 0.1).should be_true
+  end
+
+  it "rejects a fall into the column" do
+    Rosegold::CivMC::Bot.test_cell_arrival?(start, Rosegold::Vec3d.new(3.5, 63.4, 2.5), 3, 2, 0.1).should be_false
+  end
+end

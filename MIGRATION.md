@@ -22,6 +22,19 @@ to this shard does not make a script legal. Go through the
 
 ## Unreleased
 
+0.4.0 adds two helpers composed from existing behavior, with no new world reads.
+`dig_until_wear(block, face = nil, *, block_name = nil, cap_ticks = nil,
+late_ticks = 10, on_ground = true, submerged = false) : Rosegold::CivMC::DigCue` holds a dig until the held tool's
+durability drops, the core moves off the block (within a tick; a newly exposed
+or newly aimed block can still get a START in that tick), a cap passes
+(`cap_ticks`, or the break estimate for the declared `on_ground` and
+`submerged` plus 8; a named instant break with no `cap_ticks` is a one-tick
+tap, and passing `cap_ticks` overrides it), or the tool
+changes, then releases. Wear is a cue, not proof of a break;
+`Unconfirmed` is not a failure. `move_to_cell(x, z, stuck_timeout_ticks = 60,
+tolerance = 0.1) : Bool` walks to a column center and returns whether it arrived
+without dropping more than 0.5 below its start.
+
 `estimated_break_ticks(block_name, *, buffer_ticks = 0, on_ground = true,
 submerged = false, creative = false) : Int32` is now available. It reads the
 held main-hand item, the bot's own status effects, Aqua Affinity on its own
@@ -64,7 +77,7 @@ recipes that use `block_at`, `world`, `client`, or `entities` do not compile thr
 | `Rosegold::Event::ContainerOpened` | Subscribe to `Rosegold::CivMC::ContainerOpened`; its `menu` is restricted. |
 | Core `SpectateServer` setup | Use `start_spectating` and `stop_spectating`; stop in `ensure`. |
 | Gamemode, pick-block, direct recipe-registry access | Not exposed. Use the supported action DSL and inventory outcomes. |
-| Mining-time estimates (`estimated_break_ticks`) | Use `bot.estimated_break_ticks("oak_log", on_ground: true, submerged: false, creative: false)` with a caller-named block and caller-declared state; it makes no world read. To attempt a break, use held `start_digging` with `stop_digging` in `ensure`, or a bounded `dig`, at a configured target. A durability drop arrives with the server's slot update, at least one round trip after the hit, so wait a bounded few ticks. It is a wear cue, not proof of a break: it shows the tool broke a block with nonzero hardness or hit an entity, and a delayed earlier update can land in the window. A pickup shows that something dropped. Neither shows which block, and a missing drop is unconfirmed (Unbreaking, creative mode, or an update still on its way). |
+| Mining-time estimates (`estimated_break_ticks`) | Use `bot.estimated_break_ticks("oak_log", on_ground: true, submerged: false, creative: false)` with a caller-named block and caller-declared state; it makes no world read. To attempt a break, use held `start_digging` with `stop_digging` in `ensure`, or a bounded `dig`, at a configured target. `dig_until_wear` holds and watches for a durability drop, which is a wear cue, not proof of a break, and arrives a round trip late. Wear can also come from hitting an entity or a delayed update for an earlier action. A pickup shows that something dropped. Neither shows which block, and missing wear or a missing drop is unconfirmed (Unbreaking, zero-hardness blocks, a tool without mining wear, creative mode, or an update still on its way). |
 | `attack`, `dig`, and `start_digging` near players | They are the attack button and can hit a reachable entity instead of the intended block. Do not use them in combat. See the checklist. |
 | Custom elevator/XP loops | Consider `elevator` or `raise_level_with`; read their preconditions and result semantics first. |
 

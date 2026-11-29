@@ -55,6 +55,11 @@ CASES = {
     "break_estimate_mining_context": ("bot.mining_context", "undefined method 'mining_context'"),
     "break_estimate_dimension": ("bot.dimension", "undefined method 'dimension'"),
     "break_estimate_core_buffer": ("bot.estimated_break_ticks(\"stone\", buffer_ticks: 0, client: bot)", "no parameter named 'client'"),
+    "dig_until_wear_return": ("bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), cap_ticks: 5).client", "undefined method 'client' for Rosegold::CivMC::DigCue"),
+    "move_to_cell_return": ("bot.move_to_cell(1, 2).client", "undefined method 'client' for Bool"),
+    "move_to_cell_helper": ("Rosegold::CivMC::Bot.cell_arrival?(bot.feet, bot.feet, 0, 0, 0.1)", "protected method 'cell_arrival?'"),
+    "dig_hold_ticks_helper": ("Rosegold::CivMC::Bot.hold_ticks(1, nil)", "protected method 'hold_ticks'"),
+    "dig_tool_identity_helper": ("Rosegold::CivMC::Bot.tool_identity(bot.main_hand)", "protected method 'tool_identity'"),
     "block_pick": ("bot.pick_item_from_block(Rosegold::Vec3i.new(0, 0, 0))", "undefined method 'pick_item_from_block'"),
     "selection_predicate_client": ("bot.inventory.pick(->(slot : Rosegold::Slot) { slot.client; true })", "undefined method 'client' for Rosegold::Slot"),
     "enchant_predicate_client": ("bot.enchant(->(slot : Rosegold::Slot) { slot.client; true }, option: 2)", "undefined method 'client' for Rosegold::Slot"),
@@ -95,6 +100,10 @@ bot.start_digging(Rosegold::Vec3i.new(0, 0, 0), :east)
 bot.start_digging(Rosegold::Vec3i.new(0, 0, 0), nil)
 bot.start_digging(nil)
 bot.start_digging
+cue : Rosegold::CivMC::DigCue = bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), BlockFace::East, block_name: "oak_log", cap_ticks: 12, late_ticks: 4)
+bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), block_name: "oak_log")
+bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), block_name: "oak_log", on_ground: false, submerged: true)
+arrived : Bool = bot.move_to_cell(1, 2, 30, 0.2)
 bot.keys.press(:forward)
 bot.keys.release(:forward)
 bot.keys.state = :forward
