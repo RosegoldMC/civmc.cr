@@ -52,10 +52,24 @@ Use `tab_list`, `boss_bar_states`, and `disconnect_reason` for those observation
 The facade composes `Rosegold::Bot` and explicitly exposes reviewed operations.
 Inventory and container wrappers do not expose their client or the unrestricted core menu. They return
 restricted wrappers instead.
-There is no `client`, `world`, `block_at`, `entities`, `estimated_break_ticks`,
+There is no `client`, `world`, `block_at`, `entities`,
 other block/entity query, raw packet subscription, gamemode getter, recipe
 registry, or pick-block helper. Core rosegold recipes that use those do not
 compile through the facade.
+
+`estimated_break_ticks(block_name, *, buffer_ticks = 0, on_ground = true,
+submerged = false, creative = false)` sizes a dig hold. It reads the held
+main-hand item (tool tier, Efficiency), the bot's own Haste, Conduit Power and
+Mining Fatigue, Aqua Affinity on its own helmet, and the server's block tags
+from configuration (static data). It makes no direct world or block lookup and
+returns an `Int32`. You name the block and declare `on_ground`, `submerged`
+(eyes in water), and `creative`, so it never reads the ground, the water, or the
+gamemode. Server attribute modifiers are not included; the estimate can differ
+from what the server applies. A result of 0 means no timed hold (creative, an
+unbreakable block such as bedrock, or zero speed): don't dig. An instant break
+returns 1. `buffer_ticks` must be zero or positive and is only added to a
+nonzero estimate. A held dig's Float32 progress can need a few ticks more than
+the estimate, and the destroy delay after a previous break is separate.
 
 Forbidden calls fail during Crystal compilation. Compile-failure tests cover
 nested handles, callbacks, connection returns, and newly added core methods.

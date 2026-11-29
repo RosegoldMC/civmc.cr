@@ -5,6 +5,16 @@ class Rosegold::CivMC::Bot
   def test_client
     @bot.client
   end
+
+  def test_core
+    @bot
+  end
+end
+
+class Rosegold::Client
+  def test_dimension
+    dimension
+  end
 end
 
 class Rosegold::CivMC::Bot
@@ -199,5 +209,141 @@ describe Rosegold::CivMC::Bot do
     message.text.should eq("Server message")
     sender.text.should eq("Server sender")
     target.text.should eq("Server target")
+  end
+end
+
+describe "Rosegold::CivMC::Bot#estimated_break_ticks" do
+  mcdata = Rosegold::MCData.default
+  item_id = ->(name : String) { mcdata.items.find! { |item| item.name == name }.id }
+  block = ->(name : String) { mcdata.blocks.find! { |entry| entry.id_str == name } }
+
+  it "matches core break time for an unenchanted iron axe on the ground and by hand" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    client = bot.test_client
+    client.player.on_ground = true
+    log = block.call("oak_log")
+
+    client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new(1_u32, item_id.call("iron_axe")))
+    held = log.break_time(client.inventory_menu.main_hand, client.player)
+    held.should eq(10)
+    bot.estimated_break_ticks("oak_log").should eq(held)
+    bot.estimated_break_ticks("oak_log", buffer_ticks: 3).should eq(held + 3)
+
+    client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new)
+    bare = log.break_time(Rosegold::Slot.new, client.player)
+    bot.estimated_break_ticks("oak_log").should eq(bare)
+  end
+
+  it "takes submerged and creative from the caller" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    bot.test_client.player.on_ground = true
+    bot.test_client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new)
+    dry = bot.estimated_break_ticks("oak_log")
+    bot.estimated_break_ticks("oak_log", submerged: true).should be > dry
+    bot.estimated_break_ticks("oak_log", creative: true).should eq(0)
+  end
+
+  it "raises ArgumentError for an unknown block" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    expect_raises(ArgumentError, /Unknown block name/) { bot.estimated_break_ticks("not_a_block") }
+  end
+
+  it "raises ArgumentError for a negative buffer" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    expect_raises(ArgumentError, /buffer_ticks/) { bot.estimated_break_ticks("dirt", buffer_ticks: -1) }
+  end
+
+  it "ignores server mining attributes on the live player" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    client = bot.test_client
+    client.player.on_ground = true
+    client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new(1_u32, item_id.call("iron_axe")))
+    log = block.call("oak_log")
+    dry = bot.estimated_break_ticks("oak_log")
+    wet = bot.estimated_break_ticks("oak_log", submerged: true)
+    modern = Rosegold::Client.protocol_version >= 776_u32
+    client.player.apply_attribute_snapshots([
+      Rosegold::AttributeSnapshot.new(modern ? 7_u32 : 5_u32, 4.0),
+      Rosegold::AttributeSnapshot.new(modern ? 24_u32 : 20_u32, 50.0),
+      Rosegold::AttributeSnapshot.new(modern ? 34_u32 : 29_u32, 1.0),
+    ])
+    log.break_time(client.inventory_menu.main_hand, client.player).should be < dry
+    log.break_time(client.inventory_menu.main_hand, client.player, submerged: true).should be < wet
+    bot.estimated_break_ticks("oak_log").should eq(dry)
+    bot.estimated_break_ticks("oak_log", submerged: true).should eq(wet)
+  end
+
+  it "takes on_ground from the caller, not the physics flag" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    client = bot.test_client
+    client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new)
+    client.player.on_ground = false
+    grounded = bot.estimated_break_ticks("dirt")
+    grounded.should eq(15)
+    client.player.on_ground = true
+    bot.estimated_break_ticks("dirt").should eq(grounded)
+    bot.estimated_break_ticks("dirt", on_ground: false).should eq(grounded * 5)
+  end
+
+  it "applies the bot's own status effects" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    client = bot.test_client
+    client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new)
+    client.player.effects << Rosegold::EntityEffect.new(id: 2, amplifier: 1, duration: 1_000_000, flags: 0)
+    bot.estimated_break_ticks("dirt").should eq(11)
+  end
+
+  it "does not look at the water around the bot's eyes" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    client = bot.test_client
+    client.player.on_ground = true
+    client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new)
+    dry = bot.estimated_break_ticks("oak_log")
+
+    dimension = client.test_dimension
+    data = Minecraft::IO::Memory.new
+    (dimension.world_height >> 4).times { Rosegold::Section.empty.write(data) }
+    dimension.load_chunk(Rosegold::Chunk.new(0, 0, Minecraft::IO::Memory.new(data.to_slice), dimension))
+    dimension.set_block_state(client.player.eyes.block, mcdata.block_state_names.index!("water[level=0]").to_u16)
+
+    bot.test_core.estimated_break_ticks("oak_log", buffer_ticks: 0).should be > dry
+    bot.estimated_break_ticks("oak_log").should eq(dry)
+  end
+
+  it "uses the server's block tags" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    client = bot.test_client
+    client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new(1_u32, item_id.call("iron_axe")))
+    log_id = mcdata.blocks.index! { |entry| entry.id_str == "oak_log" }.to_u32
+    tags = ->(entries : Array(UInt32)) do
+      Rosegold::Clientbound::UpdateTags.new([{type: "minecraft:block", tags: [{name: "minecraft:mineable/axe", entries: entries}]}])
+    end
+
+    client.tags = tags.call([log_id])
+    bot.estimated_break_ticks("oak_log").should eq(10)
+    client.tags = tags.call([] of UInt32)
+    bot.estimated_break_ticks("oak_log").should eq(60)
+  end
+
+  it "uses Aqua Affinity on the bot's own helmet when submerged" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    client = bot.test_client
+    client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new)
+    dry = bot.estimated_break_ticks("oak_log")
+    bot.estimated_break_ticks("oak_log", submerged: true).should eq(dry * 5)
+
+    aqua_id = mcdata.enchantments.find! { |enchantment| enchantment.name == "aqua_affinity" }.id
+    components = {"enchantments" => Rosegold::DataComponents::Enchantments.new({aqua_id => 1_u32})} of String => Rosegold::DataComponent
+    helmet = Rosegold::Slot.new(1_u32, item_id.call("iron_helmet"), components)
+    client.inventory_menu[5] = Rosegold::WindowSlot.new(5, helmet)
+    bot.estimated_break_ticks("oak_log", submerged: true).should eq(dry)
+  end
+
+  it "returns 0 without the buffer when there is no timed hold" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    bot.test_client.inventory_menu[36] = Rosegold::WindowSlot.new(36, Rosegold::Slot.new)
+    bot.estimated_break_ticks("bedrock", buffer_ticks: 5).should eq(0)
+    bot.estimated_break_ticks("oak_log", buffer_ticks: 5, creative: true).should eq(0)
+    bot.estimated_break_ticks("short_grass", buffer_ticks: 5).should eq(6)
   end
 end

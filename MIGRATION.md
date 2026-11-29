@@ -22,6 +22,17 @@ to this shard does not make a script legal. Go through the
 
 ## Unreleased
 
+`estimated_break_ticks(block_name, *, buffer_ticks = 0, on_ground = true,
+submerged = false, creative = false) : Int32` is now available. It reads the
+held main-hand item, the bot's own status effects, Aqua Affinity on its own
+helmet, the server's block tags from configuration, and a block name you pass;
+it makes no direct world or block lookup. Declare `on_ground`, `submerged` (eyes
+in water), and `creative` yourself. Server attribute modifiers are not included,
+so the estimate can differ from what the server applies. A result of 0 means no
+timed hold (creative, unbreakable, or zero speed); don't dig. `buffer_ticks`
+defaults to 0, unlike core's 10. It must be zero or positive and is not added
+to a 0 result.
+
 `dig(ticks, block, face = nil)` and `start_digging(block, face = nil)` take a
 `Rosegold::Vec3i` and aim at the center of one face. An explicit `BlockFace`
 (`Bottom`, `Top`, `North`, `South`, `West`, or `East`) picks that face. Without
@@ -42,8 +53,7 @@ selected main-hand item, that the facade's `use_hand` and `start_using_hand`
 default to `:main_hand` with no automatic off-hand fallback, and that
 `hotbar_selection=` takes 1 through 9. `move_to` doc comments now state that
 the target y is ignored and when the call returns without arriving. Core
-recipes that use `block_at`, `world`, `client`, `entities`, or
-`estimated_break_ticks` do not compile through the facade.
+recipes that use `block_at`, `world`, `client`, or `entities` do not compile through the facade.
 
 ## Calls that need review
 
@@ -53,8 +63,8 @@ recipes that use `block_at`, `world`, `client`, `entities`, or
 | Raw inventory/menu/client access | Use `bot.inventory`, `open_container_handle`, and the restricted menu operations. Inventory reads are detached snapshots. |
 | `Rosegold::Event::ContainerOpened` | Subscribe to `Rosegold::CivMC::ContainerOpened`; its `menu` is restricted. |
 | Core `SpectateServer` setup | Use `start_spectating` and `stop_spectating`; stop in `ensure`. |
-| Gamemode, mining-time inspection, pick-block, direct recipe-registry access | Not exposed. Use the supported action DSL and inventory outcomes. |
-| Mining-time estimates (`estimated_break_ticks`) | Not exposed. Use held `start_digging` with `stop_digging` in `ensure`, or a bounded `dig`, at a configured target. A durability drop arrives with the server's slot update, at least one round trip after the hit, so wait a bounded few ticks. It is a wear cue, not proof of a break: it shows the tool broke a block with nonzero hardness or hit an entity, and a delayed earlier update can land in the window. A pickup shows that something dropped. Neither shows which block, and a missing drop is unconfirmed (Unbreaking, creative mode, or an update still on its way). |
+| Gamemode, pick-block, direct recipe-registry access | Not exposed. Use the supported action DSL and inventory outcomes. |
+| Mining-time estimates (`estimated_break_ticks`) | Use `bot.estimated_break_ticks("oak_log", on_ground: true, submerged: false, creative: false)` with a caller-named block and caller-declared state; it makes no world read. To attempt a break, use held `start_digging` with `stop_digging` in `ensure`, or a bounded `dig`, at a configured target. A durability drop arrives with the server's slot update, at least one round trip after the hit, so wait a bounded few ticks. It is a wear cue, not proof of a break: it shows the tool broke a block with nonzero hardness or hit an entity, and a delayed earlier update can land in the window. A pickup shows that something dropped. Neither shows which block, and a missing drop is unconfirmed (Unbreaking, creative mode, or an update still on its way). |
 | `attack`, `dig`, and `start_digging` near players | They are the attack button and can hit a reachable entity instead of the intended block. Do not use them in combat. See the checklist. |
 | Custom elevator/XP loops | Consider `elevator` or `raise_level_with`; read their preconditions and result semantics first. |
 

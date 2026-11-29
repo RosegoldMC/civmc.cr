@@ -51,7 +51,10 @@ CASES = {
     "offline_identity": ("Rosegold::CivMC::Bot.new(\"localhost:25565\", offline: \"x\").offline", "undefined method 'offline'"),
     "keys_client": ("bot.keys.client", "undefined method 'client'"),
     "gamemode": ("bot.gamemode", "undefined method 'gamemode'"),
-    "break_estimate": ("bot.estimated_break_ticks(\"stone\")", "undefined method 'estimated_break_ticks'"),
+    "break_estimate_return": ("bot.estimated_break_ticks(\"stone\").client", "undefined method 'client' for Int32"),
+    "break_estimate_mining_context": ("bot.mining_context", "undefined method 'mining_context'"),
+    "break_estimate_dimension": ("bot.dimension", "undefined method 'dimension'"),
+    "break_estimate_core_buffer": ("bot.estimated_break_ticks(\"stone\", buffer_ticks: 0, client: bot)", "no parameter named 'client'"),
     "block_pick": ("bot.pick_item_from_block(Rosegold::Vec3i.new(0, 0, 0))", "undefined method 'pick_item_from_block'"),
     "selection_predicate_client": ("bot.inventory.pick(->(slot : Rosegold::Slot) { slot.client; true })", "undefined method 'client' for Rosegold::Slot"),
     "enchant_predicate_client": ("bot.enchant(->(slot : Rosegold::Slot) { slot.client; true }, option: 2)", "undefined method 'client' for Rosegold::Slot"),
@@ -84,6 +87,9 @@ bot.dig(5, Rosegold::Vec3i.new(0, 0, 0), nil)
 bot.dig(5, Rosegold::Vec3d.new(0.5, 0.5, 0.5))
 bot.dig(5, nil)
 bot.dig(5)
+ticks : Int32 = bot.estimated_break_ticks("oak_log") + 1
+bot.dig(ticks, Rosegold::Vec3i.new(0, 0, 0), BlockFace::East)
+bot.estimated_break_ticks("oak_log", buffer_ticks: 2, on_ground: false, submerged: true, creative: false)
 bot.start_digging(Rosegold::Vec3i.new(0, 0, 0))
 bot.start_digging(Rosegold::Vec3i.new(0, 0, 0), :east)
 bot.start_digging(Rosegold::Vec3i.new(0, 0, 0), nil)
