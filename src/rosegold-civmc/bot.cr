@@ -1,5 +1,15 @@
 module Rosegold::CivMC
-  VERSION         = "0.3.0"
+  # Outcome of `Bot#dig_until_wear`. `Worn` is a wear cue, not proof of a break.
+  enum DigCue
+    Worn
+    Unconfirmed
+    NotDiggable
+    NoTool
+    ToolChanged
+    Disconnected
+  end
+
+  VERSION         = "0.4.0"
   DEFAULT_ADDRESS = "play.civmc.net:25565"
 
   # Container observations carry a restricted handle rather than the core menu.
@@ -687,6 +697,99 @@ module Rosegold::CivMC
       ticks.zero? ? 0 : ticks + buffer_ticks
     end
 
+    # Holds attack on *block* until the held tool's durability drops, the core
+    # reports this block's break finished, the cap is reached, or the tool
+    # changes, then releases and reports why as a `DigCue`.
+    #
+    # The hold releases within a tick of the core moving off *block*: after it
+    # sends the finishing dig, after an instant break, or when the crosshair
+    # moves to another block. If the core does not stage *block* on the first
+    # tick (an instant break, a miss, an entity or other block in the way, or an
+    # active item use), it releases then. The core can still send a START on a
+    # newly exposed or newly aimed block in that tick (fluid left by an instant
+    # break, a cell that turned to air, crosshair drift), so aim where that is
+    # harmless. If *block_name* is given without *cap_ticks* and its estimate is
+    # 1 (an instant break), the call is a tap: it presses, waits one tick and
+    # releases, whatever the core stages. Passing *cap_ticks* overrides the tap
+    # and uses the normal release. After release it polls up to *late_ticks* more
+    # ticks, without digging, for a late wear increase.
+    #
+    # The cap is a backstop. It is *cap_ticks* if given, which must be
+    # positive. Otherwise, for a non-instant estimate, it is
+    # `estimated_break_ticks(block_name)` plus 5 (a destroy delay carried over
+    # from a previous break) plus 3 of margin. Declare
+    # *on_ground* (default `true`) and *submerged* (eyes in water, default
+    # `false`) as for `#estimated_break_ticks`; this helper does not read them,
+    # so the caller declares them and they are forwarded to it. Pass
+    # *cap_ticks* when the estimate misses something else, such as server
+    # attribute modifiers. With neither *cap_ticks* nor *block_name* this raises
+    # `ArgumentError`.
+    # If *block_name* is given and its estimate is 0, this returns
+    # `NotDiggable` without digging, even with *cap_ticks*. The main hand must
+    # hold an item with durability, or this returns `NoTool`; a tool without
+    # mining wear (a shield, a bow) cannot return `Worn` from breaking the
+    # block. If the selected slot, its item id or its components other than
+    # damage change, it returns `ToolChanged`; a replacement identical except
+    # for damage cannot be told apart in inventory and reads as the same tool. A change during
+    # the aim returns `ToolChanged`, but the press is already queued under the
+    # same authority as the aim, so one press still goes out with the changed
+    # tool. If the connection drops, `Disconnected`.
+    #
+    # Wear is a cue, not proof the block broke. It can come from hitting an
+    # entity, or from a delayed slot update for an earlier action landing in
+    # the window (damage is read at call start), and it does not say which
+    # block. No wear proves nothing: the block may still stand, Unbreaking may
+    # have skipped the damage, the update may be late, and zero-hardness blocks
+    # never wear the tool, so they cannot return `Worn` from breaking the block,
+    # though unrelated late wear, a tool change or a disconnect can still give
+    # another cue. `Unconfirmed` is not a failure. Callers should not repeat a hold on wear alone, and should
+    # confirm by a later observation (an arrival into a cell that should now be
+    # clear, an item count).
+    def dig_until_wear(block : Rosegold::Vec3i, face : ::BlockFace? = nil, *, block_name : String? = nil,
+                       cap_ticks : Int32? = nil, late_ticks : Int32 = 10, on_ground : Bool = true,
+                       submerged : Bool = false) : DigCue
+      raise ArgumentError.new("late_ticks must be zero or positive") if late_ticks < 0
+      raise ArgumentError.new("cap_ticks must be positive") if cap_ticks && cap_ticks <= 0
+      raise ArgumentError.new("dig_until_wear needs cap_ticks or block_name") unless cap_ticks || block_name
+      if block_name
+        estimate = estimated_break_ticks(block_name, on_ground: on_ground, submerged: submerged)
+        return DigCue::NotDiggable if estimate == 0
+      end
+      cap = self.class.hold_ticks(estimate, cap_ticks)
+
+      tool = main_hand
+      return DigCue::NoTool if tool.empty? || tool.max_durability == 0
+      slot = hotbar_selection
+      identity = self.class.tool_identity(tool)
+      before = tool.damage
+      changed = -> { hotbar_selection != slot || self.class.tool_identity(main_hand) != identity }
+      check = -> : DigCue? do
+        return DigCue::Disconnected unless connected?
+        return DigCue::ToolChanged if changed.call
+        main_hand.damage > before ? DigCue::Worn : nil
+      end
+
+      begin
+        start_digging(block, face)
+        return DigCue::ToolChanged if changed.call
+        cap.times do
+          wait_tick
+          cue = check.call
+          return cue if cue
+          break unless @bot.block_break_target == block
+        end
+      ensure
+        stop_digging
+      end
+
+      late_ticks.times do
+        wait_tick
+        cue = check.call
+        return cue if cue
+      end
+      DigCue::Unconfirmed
+    end
+
     # Performs attack through the core DSL without returning internals.
     def attack(target : Rosegold::Vec3d | Rosegold::Look | Nil = nil) : Nil
       @bot.attack(target)
@@ -709,6 +812,50 @@ module Rosegold::CivMC
     def move_to(x : Int, z : Int, stuck_timeout_ticks : Int32 = 60) : Nil
       @bot.move_to(x, z, stuck_timeout_ticks)
       nil
+    end
+
+    # Walks to the center of column (*x*, *z*) and returns whether the bot's own
+    # feet ended within *tolerance* (horizontal distance, as `#move_to` measures
+    # it) of (x + 0.5, z + 0.5) and no more than 0.5 below where they started.
+    # True means within tolerance when it returns; momentum may still slide the
+    # bot a little. `#move_to` stops within 0.1, so a smaller *tolerance* can
+    # return false without moving. `#move_to` can return without arriving, and
+    # `Rosegold::Physics::MovementStuck` counts as false. It walks straight, so
+    # route through known-clear cells one axis at a time and handle false
+    # (stop, back off or skip) instead of continuing.
+    def move_to_cell(x : Int, z : Int, stuck_timeout_ticks : Int32 = 60, tolerance : Float64 = 0.1) : Bool
+      start = @bot.feet
+      begin
+        move_to(x, z, stuck_timeout_ticks)
+      rescue Rosegold::Physics::MovementStuck
+        return false
+      end
+      self.class.cell_arrival?(start, @bot.feet, x, z, tolerance)
+    end
+
+    protected def self.cell_arrival?(start : Rosegold::Vec3d, feet : Rosegold::Vec3d, x : Int, z : Int,
+                                     tolerance : Float64) : Bool
+      offset = Rosegold::Vec3d.new(feet.x - (x + 0.5), 0.0, feet.z - (z + 0.5))
+      offset.length <= tolerance && start.y - feet.y <= 0.5
+    end
+
+    protected def self.hold_ticks(estimate : Int32?, cap_ticks : Int32?) : Int32
+      return cap_ticks if cap_ticks
+      estimate.not_nil! <= 1 ? 1 : estimate.not_nil! + 5 + 3
+    end
+
+    protected def self.tool_identity(slot : Rosegold::Slot)
+      components = slot.components_to_add.compact_map do |name, component|
+        next if name == "damage"
+        if component.is_a?(Rosegold::DataComponents::Enchantments)
+          {name, component.enchantments.to_a.sort!.to_s}
+        else
+          buffer = Minecraft::IO::Memory.new
+          component.write(buffer)
+          {name, buffer.to_slice.hexstring}
+        end
+      end
+      {slot.item_id_int, components.sort!, slot.components_to_remove.to_a.sort!}
     end
 
     # Computes a destination using only the bot's own position.

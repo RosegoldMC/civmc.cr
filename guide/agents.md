@@ -43,32 +43,36 @@ application resolves this repository's core pin (`225f3dd`).
   for extra event fields and menu data that are still Open.
 - The bot may read its own inventory, including item durability
   (`Rosegold::Slot#damage` and `#durability` on the slots it returns). Snapshots
-  are detached, so read again after each wait. Pair a bounded wait with a check
-  for the signal you expect:
+  are detached, so read again after each wait. To hold a dig and watch for wear,
+  use `dig_until_wear` instead of a hand-rolled loop:
 
   ```crystal
-  before = bot.main_hand.damage
-  bot.dig(12, log) # unenchanted iron axe on oak, on the ground: 10 ticks plus a short margin
-  waited = 0
-  while waited < 10 && bot.main_hand.damage == before
-    bot.wait_tick
-    waited += 1
-  end
-  wear_cue = bot.main_hand.damage > before
+  cue = bot.dig_until_wear(log, BlockFace::East, block_name: "oak_log")
   ```
 
-  The drop arrives with the server's slot update, at least one round trip after
-  the hit, so wait a bounded few ticks. It is a server-reported wear cue, not
-  proof of a break or of this hold: it shows the tool broke a block with nonzero
-  hardness or hit an entity (an axe loses 2 on a hit), and a delayed update from
-  an earlier action can land in the window. A missing drop is unconfirmed:
-  Unbreaking can skip the damage, creative mode applies none, and the update may
-  still be on its way. If the tool breaks, the main hand empties and `damage`
-  reads 0, so compare for an increase on the still-selected tool and handle a
-  lost tool separately.
+  It returns a `Rosegold::CivMC::DigCue` (`Worn`, `Unconfirmed`, `NotDiggable`,
+  `NoTool`, `ToolChanged`, `Disconnected`) and always releases: within a tick of
+  the core moving off the block (its break finished, an instant break, or the
+  crosshair moved), or at the cap. The core can still START a newly exposed or
+  newly aimed block in that tick, so aim where that is harmless. With
+  `block_name:` for an instant break (estimate 1) and no `cap_ticks:`, it is a
+  one-tick tap; passing `cap_ticks:` overrides the tap. Declare `on_ground: false` or `submerged: true` for the
+  derived cap as with `estimated_break_ticks`; pass `cap_ticks:` when the
+  estimate misses something else, such as server attribute modifiers. Wear is a cue, not proof the block
+  broke: it can come from hitting an entity, or from a delayed slot update for an
+  earlier action (damage is read at call start), and it does not say which
+  block. It can arrive a round trip late. `Unconfirmed` is not a failure: the
+  block may still stand, Unbreaking may have skipped the damage, or the update is
+  late. Zero-hardness blocks never wear the tool, and a tool without mining wear
+  (a shield, a bow) cannot return `Worn` from breaking the block, though unrelated late
+  wear, a tool change or a disconnect can give another cue. Do not repeat a hold on wear
+  alone; confirm by a later observation. If the tool breaks, the main hand
+  empties (`ToolChanged`); a replacement identical except for damage cannot be
+  told apart.
 
-  For pickups, compare `bot.inventory.count("oak_log")` before and after, with
-  the same kind of bounded loop. A count that has not moved yet may still move.
+  For pickups, compare `bot.inventory.count("oak_log")` before and after,
+  re-reading it once per tick for a bounded number of ticks. A count that has not
+  moved yet may still move.
 - For mining, aim at a configured point or block, then use held `start_digging`,
   check allowed state, and `stop_digging` in `ensure`. A simple bounded `dig(ticks)` is
   fine. Size the hold with `estimated_break_ticks` instead of a hard-coded count.
@@ -106,9 +110,11 @@ application resolves this repository's core pin (`225f3dd`).
   `bot.place_block_against(floor_block, :top)` places onto the floor.
 - `move_to` steers x and z only and ignores y. A `Vec3i` means the column center.
   It waits for arrival but can return without arriving: physics paused at the
-  call (a pause during the move does not end it), another move replaced it, a manual control grant, or a disconnect. On a narrow walkway,
-  move one axis-aligned leg at a time between known cells and check your own
-  position after each leg; a diagonal path can step off the edge.
+  call (a pause during the move does not end it), another move replaced it, a manual control grant, or a disconnect. Use
+  `move_to_cell(x, z)` for a column center: it returns false on a stuck move, a
+  missed arrival, or feet more than 0.5 below where they started. True means
+  within tolerance when it returns; momentum can still slide the bot slightly. Move one axis-aligned leg at a time between known cells and
+  stop or back off on false; a diagonal path can step off a narrow walkway.
 - `move_to` can raise `Rosegold::Physics::MovementStuck` when the path runs
   straight into a trunk or the target is inside one. It counts consecutive ticks
   moving less than 0.001 blocks; a glancing path slides around, and
@@ -147,14 +153,9 @@ application resolves this repository's core pin (`225f3dd`).
 - `hotbar_selection=` takes 1 through 9. Other values from 0 to 255 raise
   `ArgumentError`; integers outside that range raise `OverflowError` first. The
   write is ignored with a warning while a manual controller holds control.
-- A timeout, a durability change, or a pickup does not show which block broke.
-  A durability drop is the fastest wear cue: it arrives with the server's slot
-  update, at least one round trip after the hit, and shows the tool broke a
-  block with nonzero hardness or hit an entity. It does not prove the current
-  hold broke anything, since a delayed earlier update can land in the window. A
-  missing drop is unconfirmed (Unbreaking, creative mode, or an update still on
-  its way).
-  Inventory counts are aggregate and arrive later, after the pickup delay.
+- A timeout, a durability change, or a pickup does not show which block broke
+  (see `dig_until_wear`). Inventory counts are aggregate and arrive later, after
+  the pickup delay.
 - Held `start_digging` can hit a reachable entity instead of the
   intended block.
   Conservative advice, not source text: keep the bot out of combat. L77 bans
