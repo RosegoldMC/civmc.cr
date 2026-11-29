@@ -697,9 +697,8 @@ module Rosegold::CivMC
       ticks.zero? ? 0 : ticks + buffer_ticks
     end
 
-    # Holds attack on *block* until the held tool's durability drops, the core
-    # reports this block's break finished, the cap is reached, or the tool
-    # changes, then releases and reports why as a `DigCue`.
+    # Holds attack on *block*, releasing on a wear cue, when the core moves off
+    # the block, at the cap, or when the tool changes. Returns a `DigCue`.
     #
     # The hold releases within a tick of the core moving off *block*: after it
     # sends the finishing dig, after an instant break, or when the crosshair
@@ -711,8 +710,8 @@ module Rosegold::CivMC
     # harmless. If *block_name* is given without *cap_ticks* and its estimate is
     # 1 (an instant break), the call is a tap: it presses, waits one tick and
     # releases, whatever the core stages. Passing *cap_ticks* overrides the tap
-    # and uses the normal release. After release it polls up to *late_ticks* more
-    # ticks, without digging, for a late wear increase.
+    # and uses the normal release. A release with no cue yet polls up to
+    # *late_ticks* more ticks, without digging, for a late wear increase.
     #
     # The cap is a backstop. It is *cap_ticks* if given, which must be
     # positive. Otherwise, for a non-instant estimate, it is
@@ -722,7 +721,8 @@ module Rosegold::CivMC
     # `false`) as for `#estimated_break_ticks`; this helper does not read them,
     # so the caller declares them and they are forwarded to it. Pass
     # *cap_ticks* when the estimate misses something else, such as server
-    # attribute modifiers. With neither *cap_ticks* nor *block_name* this raises
+    # attribute modifiers, and leave *block_name* out if they make breaks faster
+    # than the estimate. With neither *cap_ticks* nor *block_name* this raises
     # `ArgumentError`.
     # If *block_name* is given and its estimate is 0, this returns
     # `NotDiggable` without digging, even with *cap_ticks*. The main hand must
@@ -737,8 +737,10 @@ module Rosegold::CivMC
     #
     # Wear is a cue, not proof the block broke. It can come from hitting an
     # entity, or from a delayed slot update for an earlier action landing in
-    # the window (damage is read at call start), and it does not say which
-    # block. No wear proves nothing: the block may still stand, Unbreaking may
+    # the window, and it does not say which block. If *block_name* is given and
+    # the core still stages *block*, wear before the estimated break tick is
+    # treated as late wear from an earlier action and does not end the hold.
+    # No wear proves nothing: the block may still stand, Unbreaking may
     # have skipped the damage, the update may be late, and zero-hardness blocks
     # never wear the tool, so they cannot return `Worn` from breaking the block,
     # though unrelated late wear, a tool change or a disconnect can still give
@@ -772,11 +774,16 @@ module Rosegold::CivMC
       begin
         start_digging(block, face)
         return DigCue::ToolChanged if changed.call
-        cap.times do
+        cap.times do |tick|
           wait_tick
           cue = check.call
-          return cue if cue
-          break unless @bot.block_break_target == block
+          staged = @bot.block_break_target == block
+          if cue == DigCue::Worn && self.class.stale_wear?(staged, tick + 1, estimate)
+            before = main_hand.damage
+          elsif cue
+            return cue
+          end
+          break unless staged
         end
       ensure
         stop_digging
@@ -842,6 +849,10 @@ module Rosegold::CivMC
     protected def self.hold_ticks(estimate : Int32?, cap_ticks : Int32?) : Int32
       return cap_ticks if cap_ticks
       estimate.not_nil! <= 1 ? 1 : estimate.not_nil! + 5 + 3
+    end
+
+    protected def self.stale_wear?(staged : Bool, held : Int32, estimate : Int32?) : Bool
+      staged && !estimate.nil? && held < estimate
     end
 
     protected def self.tool_identity(slot : Rosegold::Slot)

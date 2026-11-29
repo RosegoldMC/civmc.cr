@@ -24,14 +24,16 @@ to this shard does not make a script legal. Go through the
 
 0.4.0 adds two helpers composed from existing behavior, with no new world reads.
 `dig_until_wear(block, face = nil, *, block_name = nil, cap_ticks = nil,
-late_ticks = 10, on_ground = true, submerged = false) : Rosegold::CivMC::DigCue` holds a dig until the held tool's
-durability drops, the core moves off the block (within a tick; a newly exposed
-or newly aimed block can still get a START in that tick), a cap passes
-(`cap_ticks`, or the break estimate for the declared `on_ground` and
-`submerged` plus 8; a named instant break with no `cap_ticks` is a one-tick
-tap, and passing `cap_ticks` overrides it), or the tool
-changes, then releases. Wear is a cue, not proof of a break;
-`Unconfirmed` is not a failure. `move_to_cell(x, z, stuck_timeout_ticks = 60,
+late_ticks = 10, on_ground = true, submerged = false) : Rosegold::CivMC::DigCue`
+releases the dig on a wear cue, when the core moves off the block (within a tick;
+a newly exposed or newly aimed block can still get a START in that tick), at the
+cap, or when the tool changes. The cap is `cap_ticks`, or the break estimate for
+the declared `on_ground` and `submerged` plus 8. A named instant break with no
+`cap_ticks` is a one-tick tap; passing `cap_ticks` overrides it. If `block_name`
+is given and the core still stages the block, wear before the estimated break
+tick is treated as late wear from an earlier action and does not end the hold.
+Wear is a cue, not proof of a break; `Unconfirmed` is not a failure.
+`move_to_cell(x, z, stuck_timeout_ticks = 60,
 tolerance = 0.1) : Bool` walks to a column center and returns whether it arrived
 without dropping more than 0.5 below its start.
 

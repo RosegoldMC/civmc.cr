@@ -60,9 +60,13 @@ application resolves this repository's core pin (`225f3dd`).
   derived cap as with `estimated_break_ticks`; pass `cap_ticks:` when the
   estimate misses something else, such as server attribute modifiers. Wear is a cue, not proof the block
   broke: it can come from hitting an entity, or from a delayed slot update for an
-  earlier action (damage is read at call start), and it does not say which
-  block. It can arrive a round trip late. `Unconfirmed` is not a failure: the
-  block may still stand, Unbreaking may have skipped the damage, or the update is
+  earlier action, and it does not say which block. If `block_name` is given and
+  the core still stages the block, wear before the estimated break tick is
+  treated as late wear from an earlier action and does not end the hold. When
+  server attributes make breaks faster than the estimate, pass `cap_ticks:`
+  without `block_name:` so the block's own wear is never set aside.
+  Wear can arrive a round trip late. `Unconfirmed` is not a failure: the block
+  may still stand, Unbreaking may have skipped the damage, or the update is
   late. Zero-hardness blocks never wear the tool, and a tool without mining wear
   (a shield, a bow) cannot return `Worn` from breaking the block, though unrelated late
   wear, a tool change or a disconnect can give another cue. Do not repeat a hold on wear
