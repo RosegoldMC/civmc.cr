@@ -174,32 +174,32 @@ module Rosegold::CivMC
       disconnect("Script finished") if connected?
     end
 
-    # Returns the permitted host observation.
+    # Returns host; see the bot legality checklist for its status.
     def host
       @bot.host
     end
 
-    # Returns the permitted port observation.
+    # Returns port; see the bot legality checklist for its status.
     def port
       @bot.port
     end
 
-    # Returns the permitted connected observation.
+    # Returns connected; see the bot legality checklist for its status.
     def connected?
       !!@bot.connected?
     end
 
-    # Returns the permitted spawned observation.
+    # Returns spawned; see the bot legality checklist for its status.
     def spawned?
       @bot.spawned?
     end
 
-    # Returns the permitted uuid observation.
+    # Returns uuid; see the bot legality checklist for its status.
     def uuid
       @bot.uuid
     end
 
-    # Returns the permitted username observation.
+    # Returns username; see the bot legality checklist for its status.
     def username
       @bot.username
     end
@@ -214,17 +214,17 @@ module Rosegold::CivMC
       @bot.food
     end
 
-    # Returns the permitted saturation observation.
+    # Returns saturation; see the bot legality checklist for its status.
     def saturation
       @bot.saturation
     end
 
-    # Returns the permitted sneaking observation.
+    # Returns sneaking; see the bot legality checklist for its status.
     def sneaking?
       @bot.sneaking?
     end
 
-    # Returns the permitted sprinting observation.
+    # Returns sprinting; see the bot legality checklist for its status.
     def sprinting?
       @bot.sprinting?
     end
@@ -299,17 +299,17 @@ module Rosegold::CivMC
       @bot.dead?
     end
 
-    # Returns the permitted look observation.
+    # Returns look; see the bot legality checklist for its status.
     def look
       @bot.look
     end
 
-    # Returns the permitted yaw observation.
+    # Returns yaw; see the bot legality checklist for its status.
     def yaw
       @bot.yaw
     end
 
-    # Returns the permitted pitch observation.
+    # Returns pitch; see the bot legality checklist for its status.
     def pitch
       @bot.pitch
     end
@@ -319,7 +319,7 @@ module Rosegold::CivMC
       @bot.hotbar_selection
     end
 
-    # Returns the permitted should eat observation.
+    # Returns should eat; see the bot legality checklist for its status.
     def should_eat?
       @bot.should_eat?
     end
@@ -334,12 +334,12 @@ module Rosegold::CivMC
       @bot.experience_level.to_i32
     end
 
-    # Returns the permitted experience progress observation.
+    # Returns experience progress; see the bot legality checklist for its status.
     def experience_progress
       @bot.experience_progress
     end
 
-    # Returns the permitted total experience observation.
+    # Returns total experience; see the bot legality checklist for its status.
     def total_experience
       @bot.total_experience
     end
@@ -373,13 +373,16 @@ module Rosegold::CivMC
       nil
     end
 
-    # Performs wait tick through the core DSL without returning internals.
+    # Waits for the next tick. Always returns nil here. A wait that times out
+    # looks the same as a tick, so a loop that waits on a condition needs its own
+    # bound and a `connected?` check.
     def wait_tick : Nil
       @bot.wait_tick
       nil
     end
 
-    # Performs wait ticks through the core DSL without returning internals.
+    # Waits for *ticks* ticks. Always returns nil here, and a timed-out wait looks
+    # the same as a tick; check `connected?` in loops.
     def wait_ticks(ticks : Int32) : Nil
       @bot.wait_ticks(ticks)
       nil
@@ -535,15 +538,19 @@ module Rosegold::CivMC
 
     # Queues one use tap with *hand*, optionally aiming at *target* first. *hand*
     # defaults to `:main_hand`; pass `:off_hand` explicitly. There is no automatic
-    # off-hand fallback here.
+    # off-hand fallback here. The tap is dropped during an active use or a staged
+    # break: call `#stop_digging` or `#stop_using_hand`, wait one tick, then tap.
     def use_hand(target : Rosegold::Vec3d | Rosegold::Look | Nil = nil, hand : Rosegold::Hand = :main_hand) : Nil
       @bot.use_hand(target, hand)
       nil
     end
 
     # Aims at *face* of *block* (default `:top`) and queues one main-hand use. The
-    # item to place must already be in the selected hotbar slot. It does not wait
-    # for the server and returns no result, so confirm through permitted state.
+    # item to place must already be in the selected hotbar slot. *face* is the
+    # top-level `BlockFace`: `BlockFace::Top` or `:top`, not `Rosegold::BlockFace`.
+    # It does not wait for the server and returns no result, so confirm through
+    # your own observed state. Like `#use_hand`, the tap is dropped during a
+    # staged break: `#stop_digging`, wait one tick, then place.
     def place_block_against(block : Rosegold::Vec3i, face : ::BlockFace = ::BlockFace::Top) : Nil
       @bot.place_block_against(block, face)
       nil
@@ -596,7 +603,9 @@ module Rosegold::CivMC
     end
 
     # Aims at the center of *face* of *block*, then holds attack for *ticks* tick
-    # waits as `#dig(ticks, target)` does. Without *face*: Top or Bottom when the
+    # waits as `#dig(ticks, target)` does. *face* is the top-level `BlockFace`
+    # (`BlockFace::Bottom` or `:bottom`, not `Rosegold::BlockFace`); `:bottom`
+    # cuts a log overhead from inside a trunk cell. Without *face*: Top or Bottom when the
     # eye is over or under the block's footprint, otherwise the side facing the eye
     # on the axis with the larger offset (x wins a tie). The point comes only from
     # *block*, *face*, and the bot's own eye position, so it does not check that

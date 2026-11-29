@@ -41,6 +41,34 @@ application resolves this repository's core pin (`225f3dd`).
   health, hunger, effects, EXP, boss bars, server chat, kick reasons, joins and
   leaves, and the tab list. See the [observation checklist](bot-legality.md#what-a-bot-may-read-l67-to-73)
   for extra event fields and menu data that are still Open.
+- The bot may read its own inventory, including item durability
+  (`Rosegold::Slot#damage` and `#durability` on the slots it returns). Snapshots
+  are detached, so read again after each wait. Pair a bounded wait with a check
+  for the signal you expect:
+
+  ```crystal
+  before = bot.main_hand.damage
+  bot.dig(12, log) # unenchanted iron axe on oak, on the ground: 10 ticks plus a short margin
+  waited = 0
+  while waited < 10 && bot.main_hand.damage == before
+    bot.wait_tick
+    waited += 1
+  end
+  wear_cue = bot.main_hand.damage > before
+  ```
+
+  The drop arrives with the server's slot update, at least one round trip after
+  the hit, so wait a bounded few ticks. It is a server-reported wear cue, not
+  proof of a break or of this hold: it shows the tool broke a block with nonzero
+  hardness or hit an entity (an axe loses 2 on a hit), and a delayed update from
+  an earlier action can land in the window. A missing drop is unconfirmed:
+  Unbreaking can skip the damage, creative mode applies none, and the update may
+  still be on its way. If the tool breaks, the main hand empties and `damage`
+  reads 0, so compare for an increase on the still-selected tool and handle a
+  lost tool separately.
+
+  For pickups, compare `bot.inventory.count("oak_log")` before and after, with
+  the same kind of bounded loop. A count that has not moved yet may still move.
 - For mining, aim at a configured point or block, then use held `start_digging`,
   check allowed state, and `stop_digging` in `ensure`. A simple bounded `dig(ticks)` is
   fine. `estimated_break_ticks` is not exposed.
@@ -55,12 +83,26 @@ application resolves this repository's core pin (`225f3dd`).
   face is uncovered. A block between the eye and the face can be hit instead; if the target is air, the attack ray continues to
   whatever lies behind it.
 - `place_block_against(block, face = :top)`. `BlockFace` members: `Bottom`, `Top`,
-  `North`, `South`, `West`, `East`.
+  `North`, `South`, `West`, `East`. It is a top-level enum: write `BlockFace::Top`
+  or `:top`, never `Rosegold::BlockFace`. For example, with an unenchanted iron
+  axe on oak, on the ground in survival (10 ticks), `bot.dig(12, log, BlockFace::East)` cuts a log from the side,
+  `bot.dig(12, log_above, :bottom)` cuts one overhead from inside a trunk cell, and
+  `bot.place_block_against(floor_block, :top)` places onto the floor.
+- `move_to` steers x and z only and ignores y. A `Vec3i` means the column center.
+  It waits for arrival but can return without arriving: physics paused at the
+  call (a pause during the move does not end it), another move replaced it, a manual control grant, or a disconnect. On a narrow walkway,
+  move one axis-aligned leg at a time between known cells and check your own
+  position after each leg; a diagonal path can step off the edge.
 - `move_to` can raise `Rosegold::Physics::MovementStuck` when the path runs
   straight into a trunk or the target is inside one. It counts consecutive ticks
   moving less than 0.001 blocks; a glancing path slides around, and
-  `stuck_timeout_ticks <= 0` disables the check. Cut obstructing logs before
-  stepping into a trunk cell.
+  `stuck_timeout_ticks <= 0` disables the check. The bot is two blocks tall:
+  before it steps into a trunk cell, both the feet-level log and the head-level
+  log must be gone. A pickup does not show which of them broke.
+- `wait_tick` and `wait_ticks` always return `nil` here. A timed-out wait looks
+  the same as a tick, so loops that wait on a condition need a bound.
+  `connected?` is a local connection check whose policy status is still Open
+  in the checklist.
 - `dig(ticks)` holds attack for `ticks` tick waits (a wait can time out), then
   releases. It has no `ensure`: if a wait raises, its own release is skipped and
   attack may stay held (a takeover or lifecycle reset can also clear it). It does
@@ -90,6 +132,13 @@ application resolves this repository's core pin (`225f3dd`).
   `ArgumentError`; integers outside that range raise `OverflowError` first. The
   write is ignored with a warning while a manual controller holds control.
 - A timeout, a durability change, or a pickup does not show which block broke.
+  A durability drop is the fastest wear cue: it arrives with the server's slot
+  update, at least one round trip after the hit, and shows the tool broke a
+  block with nonzero hardness or hit an entity. It does not prove the current
+  hold broke anything, since a delayed earlier update can land in the window. A
+  missing drop is unconfirmed (Unbreaking, creative mode, or an update still on
+  its way).
+  Inventory counts are aggregate and arrive later, after the pickup delay.
 - Held `start_digging` can hit a reachable entity instead of the
   intended block.
   Conservative advice, not source text: keep the bot out of combat. L77 bans

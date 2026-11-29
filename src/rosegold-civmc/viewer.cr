@@ -6,12 +6,14 @@ module Rosegold::CivMC
     @viewer : RosegoldViewer::Host?
 
     # Starts a loopback-only, read-only browser viewer for a human and returns
-    # its URL, or nil if the listener did not start. Invalid arguments or an
+    # its URL, or nil if the listener did not start. *port* nil lets the OS choose
+    # one; otherwise it must be 1 to 65535. Invalid arguments or an
     # invalid `ROSEGOLD_VIEWER_SECRET` raise `ArgumentError`. The pairing secret
     # authorizes the whole world feed and belongs to the operator: it comes from
     # `ROSEGOLD_VIEWER_SECRET` (64 lowercase hex characters) or, when that is
     # unset, is generated and printed with the URL only to an interactive
-    # terminal. Scripts must not read that variable or act on what the viewer
+    # terminal; with no terminal and no variable nothing is shown and nobody can
+    # pair, so set the variable. Scripts must not read that variable or act on what the viewer
     # shows. Call this and `#stop_viewer` on the bot's scheduler thread, and
     # call `#stop_viewer` before starting again.
     def start_viewer(port : Int32? = nil, textures : RosegoldViewer::Textures = :vanilla) : String?
