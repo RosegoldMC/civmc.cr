@@ -77,14 +77,18 @@ late_ticks = 10, on_ground = true, submerged = false)` holds a dig on *block* an
 releases within a tick of the core moving off the block (its break finished,
 an instant break, or the crosshair moved; a START on a newly exposed or newly
 aimed block can still go out in that tick, so aim where that is harmless), when
-the held tool's durability drops, the tool changes, or a cap passes (`cap_ticks`, or
+the tool changes, or a cap passes (`cap_ticks`, or
 `estimated_break_ticks` for `block_name` with the declared
 `on_ground` and `submerged`, plus 8; a named instant break with no `cap_ticks` is a one-tick tap, and passing
-`cap_ticks` overrides it), then waits up to `late_ticks` for
-late wear. `Worn` is a cue, not proof of a break, and `Unconfirmed` is not a
-failure. `move_to_cell(x, z, stuck_timeout_ticks = 60, tolerance = 0.1)` walks
-to a column center and returns a `Bool` for whether the bot's own feet ended
-there.
+`cap_ticks` overrides it); a release with no cue yet waits up to `late_ticks`
+for late wear. A drop in durability can end the hold sooner. If `block_name` is
+given and the core still stages *block*, wear before the estimated break tick
+is treated as late wear from an earlier action and does not end the hold;
+pass `cap_ticks` and leave `block_name` out when server attributes make breaks
+faster than the estimate.
+`Worn` is a cue, not proof of a break, and `Unconfirmed` is not a failure.
+`move_to_cell(x, z, stuck_timeout_ticks = 60, tolerance = 0.1)` walks to a
+column center and returns a `Bool` for whether the bot's own feet ended there.
 
 Forbidden calls fail during Crystal compilation. Compile-failure tests cover
 nested handles, callbacks, connection returns, and newly added core methods.

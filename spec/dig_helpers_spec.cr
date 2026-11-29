@@ -10,6 +10,10 @@ class Rosegold::CivMC::Bot
     hold_ticks(estimate, cap_ticks)
   end
 
+  def self.test_stale_wear?(staged, held, estimate)
+    stale_wear?(staged, held, estimate)
+  end
+
   def self.test_tool_identity(slot)
     tool_identity(slot)
   end
@@ -69,6 +73,29 @@ describe "dig_until_wear hold length" do
     Rosegold::CivMC::Bot.test_hold_ticks(10, nil).should eq(18)
     Rosegold::CivMC::Bot.test_hold_ticks(10, 4).should eq(4)
     Rosegold::CivMC::Bot.test_hold_ticks(nil, 7).should eq(7)
+  end
+end
+
+describe "dig_until_wear late wear from an earlier action" do
+  it "folds early wear while a named target is still staged" do
+    Rosegold::CivMC::Bot.test_stale_wear?(true, 1, 10).should be_true
+  end
+
+  it "counts wear at or after the estimated break tick" do
+    Rosegold::CivMC::Bot.test_stale_wear?(true, 10, 10).should be_false
+    Rosegold::CivMC::Bot.test_stale_wear?(true, 11, 10).should be_false
+  end
+
+  it "counts wear during a cap-only hold" do
+    Rosegold::CivMC::Bot.test_stale_wear?(true, 1, nil).should be_false
+  end
+
+  it "counts wear from an instant break even if the cell is still staged" do
+    Rosegold::CivMC::Bot.test_stale_wear?(true, 1, 1).should be_false
+  end
+
+  it "counts wear when the core no longer stages the target" do
+    Rosegold::CivMC::Bot.test_stale_wear?(false, 1, 10).should be_false
   end
 end
 
