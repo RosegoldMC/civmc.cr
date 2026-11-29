@@ -99,7 +99,7 @@ members than the list names, so each row says where the match is exact.
 | 68 | Kick reasons. | Code | `disconnect_reason`. |
 | 68 | Player logins and logouts. | Code, Open | `PlayerJoined` and `PlayerLeft` each carry a full copy of the tab entry. The login and logout allowance does not establish permission to read extra fields such as ping, game mode, or profile properties. |
 | 68 | Server tab list. | Code, Open | `tab_list` returns copied entries. Which entry fields are allowed is not stated. |
-| 68 | "and nothing else". | Open | `look`, `yaw`, `pitch`, `eyes`, `sneaking?`, `sprinting?`, `uuid`, `username`, `host`, `port`, `connected?`, and `spawned?` are not named. They are the bot's own state and connection facts, not environmental data, but they are not on the list either. |
+| 68 | "and nothing else". | Open | `look`, `yaw`, `pitch`, `eyes`, `sneaking?`, `sprinting?`, `uuid`, `username`, `host`, `port`, `connected?`, and `spawned?` are not named. They are the bot's own state and connection facts, not environmental data, but they are not on the list either. `estimated_break_ticks` also reads the server's block tags from configuration and derives mining speed from the held item's tool data, the bot's own effects, and its helmet's Aqua Affinity; the tags and the derived break time are not named either. |
 | 69 | No environmental data: entity or block locations or information about them. | Code, Script | The facade has no world, block, or entity query. Do not rebuild one from other observations. |
 | 70 | Entity type, item type, name, X, Z for client mods only, never feeding a bot or script. | Mod | Not available to bots. The library does not implement it. |
 | 71, 72 | Top-layer blocks and light level for client mapping. | Mod | Not available to bots. |
@@ -134,7 +134,30 @@ the facade does not stop deliberate code from reading the variable or the feed.
 ## Mining, using items, and combat
 
 These notes are for the pinned core, `225f3dd`, not modern core. Newer core
-changes mining and attack timing, and `estimated_break_ticks` is excluded here.
+changes mining and attack timing.
+
+`estimated_break_ticks(block_name, buffer_ticks:, on_ground:, submerged:,
+creative:)` reads exactly these inputs:
+
+- the held main-hand item (tool tier, Efficiency), an inventory read;
+- the bot's own status effects (Haste, Conduit Power, Mining Fatigue);
+- Aqua Affinity on the bot's own helmet, an inventory read;
+- the server's block tags from configuration, static data that is not about any
+  block in the world;
+- the caller's block name and the caller-declared `on_ground` (default `true`),
+  `submerged` (eyes in water) and `creative` (both default `false`).
+
+It makes no direct world or block lookup. It does not read the physics ground
+flag, the water at the bot's eyes, the gamemode, or server attribute modifiers,
+so the estimate can differ from what the server applies. The inventory and
+potion effects are on the read list (`server-rules/civmc.md:68`), but that list
+ends "and nothing else", and it names neither the server's block tags nor a
+break time derived from them. That is an Open question in the line-68 row of
+the coverage table, not something the rules already cover. It reads no
+environmental data (`server-rules/civmc.md:69`). It only sizes a hold and
+speeds nothing up, so it is not fast break (`server-rules/civmc.md:45`). The
+script must not pick the block name, `on_ground`, or `submerged` from
+information it should not have.
 
 - `start_digging` holds the attack button. On the press, the raytrace selects a
   reached entity or block. An entity is attacked, and a block starts breaking.

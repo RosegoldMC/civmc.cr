@@ -626,11 +626,65 @@ module Rosegold::CivMC
     # or nothing is a miss with a ten-tick wait. A fresh press is dropped during an
     # active item use, with a piercing weapon in the main hand, or during a miss
     # wait; those states pause a held attack. Adventure mode digs only with
-    # `can_break`. The main-hand item sets break time (vanilla rules); there is no
-    # break-time estimate here.
+    # `can_break`. The main-hand item sets break time (vanilla rules); size
+    # *ticks* with `#estimated_break_ticks`.
     def dig(ticks : Int32, target : Rosegold::Vec3d | Rosegold::Look | Nil = nil) : Nil
       @bot.dig(ticks, target)
       nil
+    end
+
+    # Estimates ticks to break the named block from the bot's own state and what
+    # the caller declares. It reads the held main-hand item (tool tier,
+    # Efficiency), the bot's own Haste, Conduit Power and Mining Fatigue effects,
+    # Aqua Affinity on its own helmet, and the server's block tags from
+    # configuration (static data). It makes no direct world or block lookup;
+    # *block_name* is the caller's own knowledge.
+    #
+    # Facts that would need a world read or a gamemode check are yours to
+    # declare. *on_ground* (default `true`) says the bot stands on a block;
+    # airborne digging is five times slower. *submerged* (default `false`) says
+    # its eyes are in water; without Aqua Affinity that is slower. *creative*
+    # (default `false`, survival) computes creative break time, so the result
+    # never reveals the gamemode.
+    #
+    # Server attribute modifiers (mining efficiency, block break speed,
+    # submerged mining speed) are not included, so the estimate can differ from
+    # what the server applies.
+    #
+    # A result of 0 means there is no timed hold to size: *creative* is set, the
+    # block is unbreakable (negative hardness, such as bedrock), or the speed is
+    # zero. Treat 0 as "don't dig"; *buffer_ticks* is not added to it. An
+    # instant break returns 1.
+    #
+    # Otherwise *buffer_ticks* is added. It defaults to 0 and must be zero or
+    # positive. A held dig's Float32 progress sum can need more ticks than the
+    # estimate, more for slow breaks. The destroy delay after a previous break
+    # (5 eligible ticks) is separate and not included. It speeds nothing up; it
+    # only sizes a hold.
+    #
+    # Raises `ArgumentError` if *buffer_ticks* is negative or *block_name* is not
+    # a block of the active version.
+    #
+    # ```
+    # ticks = bot.estimated_break_ticks("oak_log")
+    # bot.dig(ticks + 1, log, BlockFace::East) if ticks > 0
+    # ```
+    def estimated_break_ticks(block_name : String, *, buffer_ticks : Int32 = 0, on_ground : Bool = true,
+                              submerged : Bool = false, creative : Bool = false) : Int32
+      raise ArgumentError.new("buffer_ticks must be zero or positive") if buffer_ticks < 0
+
+      block = Rosegold::MCData.default.blocks.find { |entry| entry.id_str == block_name } ||
+              raise ArgumentError.new("Unknown block name: #{block_name}")
+      client = @bot.client
+      tags = client.tags.try(&.tag_types.find { |tag_type| tag_type[:type] == "minecraft:block" }).try(&.[:tags])
+      aqua_affinity = !!client.inventory_menu.helmet.enchantments["aqua_affinity"]?
+      # A fresh Player keeps server attributes and the physics ground flag out.
+      own_state = Rosegold::Player.new
+      own_state.effects = client.player.effects.dup
+      own_state.on_ground = on_ground
+      ticks = block.break_time(@bot.main_hand, own_state, creative,
+        submerged: submerged, aqua_affinity: aqua_affinity, block_tags: tags)
+      ticks.zero? ? 0 : ticks + buffer_ticks
     end
 
     # Performs attack through the core DSL without returning internals.

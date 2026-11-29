@@ -71,7 +71,23 @@ application resolves this repository's core pin (`225f3dd`).
   the same kind of bounded loop. A count that has not moved yet may still move.
 - For mining, aim at a configured point or block, then use held `start_digging`,
   check allowed state, and `stop_digging` in `ensure`. A simple bounded `dig(ticks)` is
-  fine. `estimated_break_ticks` is not exposed.
+  fine. Size the hold with `estimated_break_ticks` instead of a hard-coded count.
+  It reads the held main-hand item, the bot's own effects, Aqua Affinity on its
+  own helmet, and the server's block tags, plus the block you name. Declare the
+  rest: `on_ground: false` when airborne (five times slower), `submerged: true`
+  if the bot's eyes are in water (without Aqua Affinity that is slower), and
+  `creative: true` for creative timing. Server attribute modifiers are not
+  included, so the server can apply a different time. A result of 0 means no
+  timed hold (creative, an unbreakable block such as bedrock, or zero speed), so
+  don't dig. `buffer_ticks` must be zero or positive. Float32 progress can need
+  more ticks than the estimate; the `+ 1` below is a margin suited to an oak log
+  with an iron axe, not a general bound, and slow breaks such as obsidian by hand
+  under water need more. The 5-tick destroy delay after a previous break is separate.
+
+  ```crystal
+  ticks = bot.estimated_break_ticks("oak_log")
+  bot.dig(ticks + 1, log, BlockFace::East) if ticks > 0
+  ```
 - `dig(ticks, block, face = nil)` and `start_digging(block, face = nil)` take a
   `Rosegold::Vec3i` and aim at the center of one face. Pass a `BlockFace` to
   choose it (`:top` for floor blocks). Without one: Top or Bottom when the eye is
@@ -123,8 +139,8 @@ application resolves this repository's core pin (`225f3dd`).
     with `can_break` on the held item.
 - Choose `ticks` long enough for the target and short enough to end before the
   next block would break. Break time follows vanilla rules and depends on the
-  main-hand item (<https://minecraft.wiki/w/Breaking>); the facade has no
-  break-time estimate. Select the item first, e.g.
+  main-hand item (<https://minecraft.wiki/w/Breaking>); size the hold with
+  `estimated_break_ticks` (see above). Select the item first, e.g.
   `bot.inventory.pick!("iron_axe")`. `place_block_against` also uses the main
   hand. `use_hand` and `start_using_hand` default to `:main_hand` and take an
   explicit `:off_hand`; the facade has no automatic off-hand fallback.
