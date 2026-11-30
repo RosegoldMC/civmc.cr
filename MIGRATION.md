@@ -34,8 +34,9 @@ is given and the core still stages the block, wear before the estimated break
 tick is treated as late wear from an earlier action and does not end the hold.
 Wear is a cue, not proof of a break; `Unconfirmed` is not a failure.
 `move_to_cell(x, z, stuck_timeout_ticks = 60,
-tolerance = 0.1) : Bool` walks to a column center and returns whether it arrived
-without dropping more than 0.5 below its start.
+tolerance = 0.1) : Bool` walks to the center of column `(x, z)` and returns
+whether the bot arrived within horizontal tolerance with its feet no more than
+0.5 blocks below their starting height.
 
 `estimated_break_ticks(block_name, *, buffer_ticks = 0, on_ground = true,
 submerged = false, creative = false) : Int32` is now available. It reads the
@@ -57,6 +58,11 @@ facing the eye on the axis with the larger offset (x wins a tie). Pass a face fo
 floor blocks. Nothing checks that the face is uncovered: a block in front of it
 can be hit instead, and if the target is air the attack ray continues to
 whatever lies behind it. `place_block_against(block)` now defaults to the top face.
+`place_until_used(block, face = :top, *, window_ticks = 20) : Rosegold::CivMC::PlaceCue`
+queues one use and watches for a drop between consecutive held-count samples
+(`Used`, `Unconfirmed`, `NothingHeld`, `ItemChanged`, `Disconnected`). It never
+retries. `Used` can come from a late update for an earlier placement and doesn't
+prove this tap placed anything or identify a cell.
 `move_to` can raise `Rosegold::Physics::MovementStuck` when the path runs
 straight into a trunk or the target is inside one. The bot is two blocks tall, so
 cut both the feet-level and the head-level log before stepping into a trunk cell.

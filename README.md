@@ -96,8 +96,9 @@ is treated as late wear from an earlier action and does not end the hold;
 pass `cap_ticks` and leave `block_name` out when server attributes make breaks
 faster than the estimate.
 `Worn` is a cue, not proof of a break, and `Unconfirmed` is not a failure.
-`move_to_cell(x, z, stuck_timeout_ticks = 60, tolerance = 0.1)` walks to a
-column center and returns a `Bool` for whether the bot's own feet ended there.
+`move_to_cell(x, z, stuck_timeout_ticks = 60, tolerance = 0.1)` walks to the
+center of column `(x, z)`. It returns whether the bot's feet ended within
+horizontal tolerance and no more than 0.5 blocks below their starting height.
 
 Forbidden calls fail during Crystal compilation. Compile-failure tests cover
 nested handles, callbacks, connection returns, and newly added core methods.
@@ -131,6 +132,16 @@ are `Bottom`, `Top`, `North`, `South`, `West`, and `East`. `BlockFace` is a
 top-level enum: write `BlockFace::Top` or the symbol `:top`, never
 `Rosegold::BlockFace`.
 
+`place_until_used(block, face = :top, *, window_ticks = 20)` queues one
+`place_block_against` use and never retries. It watches the held stack for
+`window_ticks` tick waits after aiming and returns a `PlaceCue`: `Used` (the
+count dropped between consecutive samples), `Unconfirmed`, `NothingHeld`
+(no tap), `ItemChanged`, or `Disconnected`. `Used` can come from an earlier
+placement's late update; it doesn't prove this tap placed anything or identify a
+cell. `Unconfirmed` is not proof of failure: creative mode keeps the count, a
+pickup and use in the same sample can hide a drop, or the update can arrive
+late. Retry only from a fresh aim.
+
 Each call below is independent; its comment gives the starting position and
 selected item. Size each hold to the break: an unenchanted iron axe, used on
 the ground in survival, breaks an oak log in 10 ticks (Efficiency or Haste make
@@ -146,7 +157,7 @@ bot.dig(12, Rosegold::Vec3i.new(10, 64, 20), BlockFace::East)
 bot.dig(12, Rosegold::Vec3i.new(10, 66, 20), :bottom)
 
 # Feet at (11, 64, 20), sapling selected, (10, 64, 20) empty: plant on the dirt.
-bot.place_block_against(Rosegold::Vec3i.new(10, 63, 20), :top)
+cue = bot.place_until_used(Rosegold::Vec3i.new(10, 63, 20), :top)
 ```
 
 `move_to` can raise `Rosegold::Physics::MovementStuck` when the path runs

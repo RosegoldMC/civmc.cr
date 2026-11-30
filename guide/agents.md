@@ -50,8 +50,7 @@ application resolves this repository's core pin (`e147dda`).
   cue = bot.dig_until_wear(log, BlockFace::East, block_name: "oak_log")
   ```
 
-  It returns a `Rosegold::CivMC::DigCue` (`Worn`, `Unconfirmed`, `NotDiggable`,
-  `NoTool`, `ToolChanged`, `Disconnected`) and always releases: within a tick of
+  It returns a `Rosegold::CivMC::DigCue` (see the cue table below) and always releases: within a tick of
   the core moving off the block (its break finished, an instant break, or the
   crosshair moved), or at the cap. The core can still START a newly exposed or
   newly aimed block in that tick, so aim where that is harmless. With
@@ -112,6 +111,51 @@ application resolves this repository's core pin (`e147dda`).
   axe on oak, on the ground in survival (10 ticks), `bot.dig(12, log, BlockFace::East)` cuts a log from the side,
   `bot.dig(12, log_above, :bottom)` cuts one overhead from inside a trunk cell, and
   `bot.place_block_against(floor_block, :top)` places onto the floor.
+- Cue meanings and next steps. If a dig target is already gone, the ray can hit
+  something behind it, and wear from an earlier action can still arrive. Observe
+  again before repeating a hold, even if it returned `Unconfirmed`.
+
+  | Cue | Meaning | Next |
+  |---|---|---|
+  | `DigCue::Worn` | Durability dropped. | Treat the block as probably broken; confirm by inventory or arrival. |
+  | `DigCue::Unconfirmed` | No wear in the hold plus `late_ticks`. | Do not repeat on this alone; observe, then decide. |
+  | `DigCue::NotDiggable` | `block_name` estimates zero speed (e.g. bedrock). | Skip the block. |
+  | `DigCue::NoTool` | Empty hand or a tool without durability. | Select a tool first. |
+  | `DigCue::ToolChanged` | Slot or held item changed (a break also does this). | Re-select and re-check. |
+  | `DigCue::Disconnected` | Connection ended. | Stop. |
+  | `PlaceCue::Used` | Held count dropped. | Treat it as probably placed; confirm by a later observation. |
+  | `PlaceCue::Unconfirmed` | No drop in the window. | Not proof of failure; retry only from a fresh aim. |
+  | `PlaceCue::NothingHeld` | Empty hand; nothing was done. | Select the item first. |
+  | `PlaceCue::ItemChanged` | Slot or held item changed. | Re-select and re-check. |
+  | `PlaceCue::Disconnected` | Connection ended. | Stop. |
+- Coordinates: +x is east and +z is south (`BlockFace::East`, `BlockFace::South`).
+  A block cell's y is that block itself. A bot standing on a floor block at
+  y = F has feet at y = F + 1. `move_to_cell` takes x and z as the destination
+  and only compares feet y to the starting feet y.
+- Bound every wait with a deadline and `connected?`; `wait_tick` returns the
+  same on a timeout as on a tick. Use `Time.instant`, not `Time.monotonic`:
+
+  ```crystal
+  deadline = Time.instant + 10.seconds
+  until ready?
+    break if !bot.connected? || Time.instant >= deadline
+    bot.wait_tick
+  end
+  ```
+- To place or plant, use `place_until_used(block, face = :top, *, window_ticks = 20)`
+  instead of polling the held count yourself:
+
+  ```crystal
+  cue = bot.place_until_used(floor_block, :top)
+  stack_shrank = cue.used?
+  ```
+
+  It queues one use, never retries, and watches for a drop between consecutive
+  held-count samples after aiming. `Used` can come from a late inventory update
+  for an earlier placement, so it doesn't prove this tap placed anything or
+  identify a cell. `Unconfirmed` is not proof of failure: creative mode keeps
+  the count, a pickup and use in the same sample can hide a drop, or the update
+  can arrive late. Retry only from a fresh aim.
 - `move_to` steers x and z only and ignores y. A `Vec3i` means the column center.
   It waits for arrival but can return without arriving: physics paused at the
   call (a pause during the move does not end it), another move replaced it, a manual control grant, or a disconnect. Use
