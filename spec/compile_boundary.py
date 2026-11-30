@@ -56,6 +56,8 @@ CASES = {
     "break_estimate_dimension": ("bot.dimension", "undefined method 'dimension'"),
     "break_estimate_core_buffer": ("bot.estimated_break_ticks(\"stone\", buffer_ticks: 0, client: bot)", "no parameter named 'client'"),
     "dig_until_wear_return": ("bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), cap_ticks: 5).client", "undefined method 'client' for Rosegold::CivMC::DigCue"),
+    "place_until_used_return": ("bot.place_until_used(Rosegold::Vec3i.new(0, 0, 0)).client", "undefined method 'client' for Rosegold::CivMC::PlaceCue"),
+    "place_cue_helper": ("Rosegold::CivMC::Bot.place_cue(false, bot.main_hand, nil, 1_u32)", "protected method 'place_cue'"),
     "move_to_cell_return": ("bot.move_to_cell(1, 2).client", "undefined method 'client' for Bool"),
     "move_to_cell_helper": ("Rosegold::CivMC::Bot.cell_arrival?(bot.feet, bot.feet, 0, 0, 0.1)", "protected method 'cell_arrival?'"),
     "dig_hold_ticks_helper": ("Rosegold::CivMC::Bot.hold_ticks(1, nil)", "protected method 'hold_ticks'"),
@@ -104,6 +106,8 @@ bot.start_digging
 cue : Rosegold::CivMC::DigCue = bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), BlockFace::East, block_name: "oak_log", cap_ticks: 12, late_ticks: 4)
 bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), block_name: "oak_log")
 bot.dig_until_wear(Rosegold::Vec3i.new(0, 0, 0), block_name: "oak_log", on_ground: false, submerged: true)
+placed : Rosegold::CivMC::PlaceCue = bot.place_until_used(Rosegold::Vec3i.new(0, 0, 0), BlockFace::Top, window_ticks: 10)
+bot.place_until_used(Rosegold::Vec3i.new(0, 0, 0))
 arrived : Bool = bot.move_to_cell(1, 2, 30, 0.2)
 bot.keys.press(:forward)
 bot.keys.release(:forward)

@@ -9,6 +9,16 @@ module Rosegold::CivMC
     Disconnected
   end
 
+  # Outcome of `Bot#place_until_used`. `Used` means the held stack shrank; it
+  # does not prove this call placed a block.
+  enum PlaceCue
+    Used
+    Unconfirmed
+    NothingHeld
+    ItemChanged
+    Disconnected
+  end
+
   VERSION         = "0.4.0"
   DEFAULT_ADDRESS = "play.civmc.net:25565"
 
@@ -592,8 +602,9 @@ module Rosegold::CivMC
     # item to place must already be in the selected hotbar slot. *face* is the
     # top-level `BlockFace`: `BlockFace::Top` or `:top`, not `Rosegold::BlockFace`.
     # It does not wait for the server and returns no result, so confirm through
-    # your own observed state. Like `#use_hand`, the tap is dropped during a
-    # staged break: `#stop_digging`, wait one tick, then place.
+    # your own observed state; `#place_until_used` watches the held count. Like
+    # `#use_hand`, the tap is dropped during a staged break: `#stop_digging`, wait
+    # one tick, then place.
     def place_block_against(block : Rosegold::Vec3i, face : ::BlockFace = ::BlockFace::Top) : Nil
       @bot.place_block_against(block, face)
       nil
@@ -830,6 +841,48 @@ module Rosegold::CivMC
       DigCue::Unconfirmed
     end
 
+    # Queues one main-hand tap as `#place_block_against` does, then watches the
+    # held stack for up to *window_ticks* tick waits. It never retries.
+    # `NothingHeld` returns without acting. A selected slot or held item change
+    # during the aim returns `ItemChanged`; if the aim kept input authority,
+    # the one tap is already queued to go out with the changed item.
+    #
+    # The first count is read just after the aim. The helper returns `Used`
+    # when the count drops between consecutive samples (including to zero),
+    # `ItemChanged` on another slot or item, or `Disconnected` on disconnect.
+    # `Used` can come from an earlier action's late update, so it does not
+    # prove this tap placed anything or identify a cell.
+    #
+    # `Unconfirmed` means the window ended without a cue. Creative mode keeps
+    # the count, a pickup and use in the same sample can hide a drop, and an
+    # update can arrive late. Retry only from a fresh aim. If the server freezes
+    # ticking, the aim can wait indefinitely, and the window counts `#wait_tick`
+    # timeouts, so a queued tap can still go out after `Unconfirmed`.
+    def place_until_used(block : Rosegold::Vec3i, face : ::BlockFace = ::BlockFace::Top, *,
+                         window_ticks : Int32 = 20) : PlaceCue
+      raise ArgumentError.new("window_ticks must be positive") if window_ticks <= 0
+      held = main_hand
+      return PlaceCue::NothingHeld if held.empty?
+      slot = hotbar_selection
+      identity = self.class.tool_identity(held)
+
+      place_block_against(block, face)
+      return PlaceCue::Disconnected unless connected?
+      held = main_hand
+      return PlaceCue::ItemChanged if hotbar_selection != slot || held.empty? || self.class.tool_identity(held) != identity
+      previous_count = held.count
+
+      window_ticks.times do
+        wait_tick
+        return PlaceCue::Disconnected unless connected?
+        held = main_hand
+        cue = self.class.place_cue(hotbar_selection != slot, held, identity, previous_count)
+        return cue if cue
+        previous_count = held.count
+      end
+      PlaceCue::Unconfirmed
+    end
+
     # Performs attack through the core DSL without returning internals.
     def attack(target : Rosegold::Vec3d | Rosegold::Look | Nil = nil) : Nil
       @bot.attack(target)
@@ -886,6 +939,13 @@ module Rosegold::CivMC
 
     protected def self.stale_wear?(staged : Bool, held : Int32, estimate : Int32?) : Bool
       staged && !estimate.nil? && held < estimate
+    end
+
+    protected def self.place_cue(selection_changed : Bool, held : Rosegold::Slot, identity, previous_count : UInt32) : PlaceCue?
+      return PlaceCue::ItemChanged if selection_changed
+      return PlaceCue::Used if held.empty?
+      return PlaceCue::ItemChanged if tool_identity(held) != identity
+      held.count < previous_count ? PlaceCue::Used : nil
     end
 
     protected def self.tool_identity(slot : Rosegold::Slot)

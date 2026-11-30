@@ -17,6 +17,10 @@ class Rosegold::CivMC::Bot
   def self.test_tool_identity(slot)
     tool_identity(slot)
   end
+
+  def self.test_place_cue(selection_changed, held, identity, previous_count)
+    place_cue(selection_changed, held, identity, previous_count)
+  end
 end
 
 private def pickaxe(damage : UInt32, repair_cost : UInt32 = 0_u32)
@@ -122,5 +126,106 @@ describe "move_to_cell arrival" do
 
   it "rejects a fall into the column" do
     Rosegold::CivMC::Bot.test_cell_arrival?(start, Rosegold::Vec3d.new(3.5, 63.4, 2.5), 3, 2, 0.1).should be_false
+  end
+end
+
+private def stack(count : UInt32, item_id : UInt32 = 5_u32)
+  Rosegold::Slot.new(count, item_id, Hash(String, Rosegold::DataComponent).new)
+end
+
+private class PlacementBot < Rosegold::CivMC::Bot
+  getter main_hand : Rosegold::Slot
+  getter hotbar_selection = 1_u32
+  getter placements = 0
+  getter tick_waits = 0
+
+  def initialize(@main_hand : Rosegold::Slot, @after_aim : Rosegold::Slot, @samples : Array(Rosegold::Slot),
+                 @slot_after_aim : UInt32 = 1_u32, @connected_after_aim : Bool = true)
+    super("localhost:25565")
+  end
+
+  def place_block_against(block : Rosegold::Vec3i, face : ::BlockFace) : Nil
+    @placements += 1
+    @main_hand = @after_aim
+    @hotbar_selection = @slot_after_aim
+    @connected = @connected_after_aim
+  end
+
+  def wait_tick : Nil
+    @main_hand = @samples[@tick_waits]
+    @tick_waits += 1
+  end
+
+  @connected = true
+
+  def connected?
+    @connected
+  end
+end
+
+describe "place_until_used" do
+  origin = Rosegold::Vec3i.new(0, 0, 0)
+
+  it "needs a positive window" do
+    bot = Rosegold::CivMC::Bot.new("localhost:25565")
+    expect_raises(ArgumentError) { bot.place_until_used(origin, window_ticks: 0) }
+    expect_raises(ArgumentError) { bot.place_until_used(origin, window_ticks: -1) }
+  end
+
+  it "does not count a drop during the aim" do
+    bot = PlacementBot.new(stack(4_u32), stack(3_u32), [stack(3_u32)])
+    bot.place_until_used(origin, window_ticks: 1).should eq(Rosegold::CivMC::PlaceCue::Unconfirmed)
+    bot.placements.should eq(1)
+  end
+
+  it "reports a changed slot or item after aiming without waiting for another tick" do
+    changed_slot = PlacementBot.new(stack(4_u32), stack(4_u32), [] of Rosegold::Slot, slot_after_aim: 2_u32)
+    changed_item = PlacementBot.new(stack(4_u32), stack(4_u32, 9_u32), [] of Rosegold::Slot)
+    [changed_slot, changed_item].each do |bot|
+      bot.place_until_used(origin).should eq(Rosegold::CivMC::PlaceCue::ItemChanged)
+      bot.placements.should eq(1)
+      bot.tick_waits.should eq(0)
+    end
+  end
+
+  it "reports a disconnect during the aim before an item change" do
+    bot = PlacementBot.new(stack(4_u32), stack(4_u32), [] of Rosegold::Slot, slot_after_aim: 2_u32, connected_after_aim: false)
+    bot.place_until_used(origin).should eq(Rosegold::CivMC::PlaceCue::Disconnected)
+    bot.tick_waits.should eq(0)
+  end
+
+  it "counts a drop from the previous sample even above the starting count" do
+    bot = PlacementBot.new(stack(4_u32), stack(4_u32), [stack(6_u32), stack(5_u32)])
+    bot.place_until_used(origin, window_ticks: 2).should eq(Rosegold::CivMC::PlaceCue::Used)
+    bot.placements.should eq(1)
+    bot.tick_waits.should eq(2)
+  end
+
+  it "does not report use for a pickup alone" do
+    bot = PlacementBot.new(stack(4_u32), stack(4_u32), [stack(6_u32), stack(6_u32)])
+    bot.place_until_used(origin, window_ticks: 2).should eq(Rosegold::CivMC::PlaceCue::Unconfirmed)
+  end
+
+  describe "cue" do
+    held = stack(4_u32)
+    identity = Rosegold::CivMC::Bot.test_tool_identity(held)
+    cue = ->(changed : Bool, now : Rosegold::Slot) { Rosegold::CivMC::Bot.test_place_cue(changed, now, identity, 4_u32) }
+
+    it "waits while the count is unchanged" do
+      cue.call(false, stack(4_u32)).should be_nil
+    end
+
+    it "reports use when the count drops" do
+      cue.call(false, stack(3_u32)).should eq(Rosegold::CivMC::PlaceCue::Used)
+    end
+
+    it "counts an emptied slot as use" do
+      cue.call(false, Rosegold::Slot.new).should eq(Rosegold::CivMC::PlaceCue::Used)
+    end
+
+    it "reports a changed item or slot" do
+      cue.call(false, stack(3_u32, 9_u32)).should eq(Rosegold::CivMC::PlaceCue::ItemChanged)
+      cue.call(true, stack(3_u32)).should eq(Rosegold::CivMC::PlaceCue::ItemChanged)
+    end
   end
 end
