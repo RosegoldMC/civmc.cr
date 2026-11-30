@@ -31,7 +31,7 @@ unresolved.
 
 Check your application's `require` lines and `shard.lock`, then read the
 installed facade and core sources. Use the timing notes below only if your
-application resolves this repository's core pin (`225f3dd`).
+application resolves this repository's core pin (`e147dda`).
 
 - Use `Rosegold::CivMC::Bot` and `require "rosegold-civmc"`. Disconnect and
   release held inputs in `ensure`.
