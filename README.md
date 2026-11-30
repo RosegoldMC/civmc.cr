@@ -54,8 +54,17 @@ Inventory and container wrappers do not expose their client or the unrestricted 
 restricted wrappers instead.
 There is no `client`, `world`, `block_at`, `entities`,
 other block/entity query, raw packet subscription, gamemode getter, recipe
-registry, or pick-block helper. Core rosegold recipes that use those do not
-compile through the facade.
+registry, or raw coordinate pick (`pick_item_from_block`). Core rosegold
+recipes that use those do not compile through the facade.
+
+`pick_block(include_data = false)`, `pick_block(look, ...)`,
+`pick_block(yaw, pitch, ...)` and `pick_block(expected : Vec3i, ...)` middle-click
+only the block the crosshair actually hits, with reach and occlusion as in
+vanilla. The Look, yaw/pitch and `expected` forms aim first; `expected` is an
+aim hint, and whatever the crosshair hits is picked. A script sees the result only
+through the bot's own inventory and selected slot; core's TRACE packet log, an
+operator diagnostic, also records the picked position. The raw coordinate pick stays
+excluded because a vanilla client can only pick the block under its crosshair.
 
 `estimated_break_ticks(block_name, *, buffer_ticks = 0, on_ground = true,
 submerged = false, creative = false)` sizes a dig hold. It reads the held

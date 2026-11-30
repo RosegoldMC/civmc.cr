@@ -538,6 +538,39 @@ module Rosegold::CivMC
       nil
     end
 
+    # Middle-clicks the block the crosshair actually hits, with reach and
+    # occlusion as in vanilla. Sends nothing on air, an entity, or a hit out of
+    # reach. A script sees the result only through the bot's own inventory and
+    # selected slot (core's TRACE packet log, an operator diagnostic, also records
+    # the position). There is no raw-coordinate pick: the facade never picks
+    # a block the crosshair is not on.
+    def pick_block(include_data : Bool = false) : Nil
+      @bot.pick_block(include_data)
+      nil
+    end
+
+    # Turns to *look*, then picks the block the crosshair hits. Sends nothing if
+    # the turn is refused or interrupted.
+    def pick_block(look : Rosegold::Look, include_data : Bool = false) : Nil
+      @bot.pick_block(look, include_data)
+      nil
+    end
+
+    # Turns to *yaw* and *pitch* in degrees, then picks the block the crosshair
+    # hits. Sends nothing if the turn is refused or interrupted.
+    def pick_block(yaw : Number, pitch : Number, include_data : Bool = false) : Nil
+      @bot.pick_block(yaw, pitch, include_data)
+      nil
+    end
+
+    # Aims at the center of *expected*, then picks whatever block the crosshair
+    # actually hits, which can be a different block (for example one behind a
+    # thin block). *expected* is an aim hint, not a coordinate to pick.
+    def pick_block(expected : Rosegold::Vec3i, include_data : Bool = false) : Nil
+      @bot.pick_block(expected, include_data)
+      nil
+    end
+
     # Holds use with *hand* until `#stop_using_hand`. *hand* defaults to
     # `:main_hand`; pass `:off_hand` explicitly. There is no automatic off-hand
     # fallback here.

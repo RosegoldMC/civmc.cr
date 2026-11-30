@@ -58,7 +58,7 @@ is replaced.
 | Lines | Clause | Class | What to check |
 | --- | --- | --- | --- |
 | 41 | Cheating is forbidden. The list is not exhaustive. | Script, Operator | |
-| 43 | No tool that retrieves block information a vanilla client could not. | Code, Script | The facade has no `world` or `block_at`, and tests reject them. A script still must not infer block data some other way (see L63). |
+| 43 | No tool that retrieves block information a vanilla client could not. | Code, Script | The facade has no `world` or `block_at`, and tests reject them. A script still must not infer block data some other way (see L63). Pick-block: the maintainer confirmed CivMC allows it (not staff approval, not a quoted allow-rule). The facade exposes only `pick_block`, which picks the block the crosshair actually hits with vanilla reach and occlusion, so it retrieves only what a vanilla client sees at its crosshair. The raw `pick_item_from_block(pos)` can pick an arbitrary coordinate and is not exposed. |
 | 44 | No auto clickers, kill aura, reach, or combat hacks. | Script, Open | The facade's `use_hand`, `attack`, and held `start_digging` run on core timing. Keep that timing as the core provides it, and see L77 for combat. |
 | 45 | No fast break, interact hacks, or behavior impossible in vanilla. | Script | Use the facade's mining and use calls as the core provides them, without trying to exceed what a vanilla client can do. |
 | 46, 47 | No exploiting unintended mechanics or bugs, especially duplication. | Script, Operator | Nothing in this library checks it. |
@@ -135,7 +135,7 @@ the facade does not stop deliberate code from reading the variable or the feed.
 
 ## Mining, using items, and combat
 
-These notes are for the pinned core, `225f3dd`, not modern core. Newer core
+These notes are for the pinned core, `e147dda`, not modern core. Newer core
 changes mining and attack timing.
 
 `estimated_break_ticks(block_name, buffer_ticks:, on_ground:, submerged:,

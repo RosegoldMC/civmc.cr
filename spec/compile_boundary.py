@@ -61,6 +61,7 @@ CASES = {
     "dig_hold_ticks_helper": ("Rosegold::CivMC::Bot.hold_ticks(1, nil)", "protected method 'hold_ticks'"),
     "dig_tool_identity_helper": ("Rosegold::CivMC::Bot.tool_identity(bot.main_hand)", "protected method 'tool_identity'"),
     "block_pick": ("bot.pick_item_from_block(Rosegold::Vec3i.new(0, 0, 0))", "undefined method 'pick_item_from_block'"),
+    "pick_block_returns_nil": ("bot.pick_block.client", "undefined method 'client' for Nil"),
     "selection_predicate_client": ("bot.inventory.pick(->(slot : Rosegold::Slot) { slot.client; true })", "undefined method 'client' for Rosegold::Slot"),
     "enchant_predicate_client": ("bot.enchant(->(slot : Rosegold::Slot) { slot.client; true }, option: 2)", "undefined method 'client' for Rosegold::Slot"),
 }
@@ -114,6 +115,13 @@ bot.open_container_handle { |handle| handle.as_chest.try(&.contents) }
 bot.enchant("diamond_pickaxe", option: 2)
 bot.enchant(option: 2) { |slot| slot.name == "diamond_pickaxe" }
 bot.enchant(->(slot : Rosegold::Slot) { slot.name == "diamond_pickaxe" }, option: 2)
+bot.pick_block
+bot.pick_block(true)
+bot.pick_block(Rosegold::Look.new(0_f32, 0_f32), include_data: true)
+bot.pick_block(90, 10.5)
+bot.pick_block(90, 10.5, true)
+bot.pick_block(Rosegold::Vec3i.new(0, 0, 0))
+bot.pick_block(Rosegold::Vec3i.new(0, 0, 0), true)
 bot.start_spectating
 bot.stop_spectating
 Rosegold::CivMC::Bot.new("localhost:25565", offline: "Player_1")
