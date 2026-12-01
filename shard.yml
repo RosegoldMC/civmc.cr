@@ -11,4 +11,4 @@ dependencies:
     version: ~> 0.2.0
   rosegold-viewer:
     github: RosegoldMC/rosegold-viewer
-    commit: 65c40d0a621ddf96d280cf14e1f06136ac4017a6
+    version: ~> 0.6.0

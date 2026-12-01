@@ -233,7 +233,7 @@ application resolves this repository's core pin (`e147dda`).
   terminal. Scripts must not read that variable, pass a secret, or connect to the
   viewer. The facade cannot technically stop deliberate code from doing so; this
   is a policy boundary, not a sandbox.
-- rosegold-viewer 0.4 renders only 26.1 (775) and 26.3 (777). Other versions
+- rosegold-viewer 0.6 renders only 26.1 (775) and 26.3 (777). Other versions
   show as unsupported in the browser.
 - The maintainer treats the viewer as a human-only view. Do not read, act on, or
   log what it shows, and do not claim staff approval.
