@@ -117,7 +117,7 @@ textures: :vanilla) : String?` and `stop_viewer` for a human-only browser view.
 invalid arguments or an invalid `ROSEGOLD_VIEWER_SECRET` raise `ArgumentError`.
 The pairing secret never reaches the script: the operator sets
 `ROSEGOLD_VIEWER_SECRET`, or a generated secret is printed only to a terminal.
-Call `stop_viewer` before starting again. rosegold-viewer 0.6 renders only 26.1
+Call `stop_viewer` before starting again. rosegold-viewer 0.4 renders only 26.1
 (775) and 26.3 (777); other versions show as unsupported in the browser. Both
 additions are additive, and the viewer adds a `rosegold-viewer` dependency.
 
