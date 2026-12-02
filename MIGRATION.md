@@ -20,7 +20,7 @@ current first-party copy, and no staff approval is implied. Moving
 to this shard does not make a script legal. Go through the
 [bot legality checklist](guide/bot-legality.md) for each script.
 
-## Unreleased
+## 0.4.0
 
 0.4.0 adds two helpers composed from existing behavior, with no new world reads.
 `dig_until_wear(block, face = nil, *, block_name = nil, cap_ticks = nil,
@@ -75,6 +75,9 @@ default to `:main_hand` with no automatic off-hand fallback, and that
 `hotbar_selection=` takes 1 through 9. `move_to` doc comments now state that
 the target y is ignored and when the call returns without arriving. Core
 recipes that use `block_at`, `world`, `client`, or `entities` do not compile through the facade.
+
+The viewer dependency moves to rosegold-viewer 0.6.1, which draws glass panes
+and iron bars with their real shapes instead of full cubes.
 
 ## Calls that need review
 
