@@ -19,7 +19,7 @@ module Rosegold::CivMC
     Disconnected
   end
 
-  VERSION         = "0.4.0"
+  VERSION         = "0.4.1"
   DEFAULT_ADDRESS = "play.civmc.net:25565"
 
   # Container observations carry a restricted handle rather than the core menu.

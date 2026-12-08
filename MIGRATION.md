@@ -20,6 +20,18 @@ current first-party copy, and no staff approval is implied. Moving
 to this shard does not make a script legal. Go through the
 [bot legality checklist](guide/bot-legality.md) for each script.
 
+## 0.4.1
+
+0.4.1 uses Rosegold `~> 0.12.0`, adding Minecraft 26.4 (protocol 778), and
+rosegold-viewer `~> 0.7.0`. The viewer renders 26.1 (775), 26.3 (777), and
+26.4 (778) with the v4 texture packs. No new core methods are exposed through
+the facade, and existing scripts need no API changes.
+
+The core update fixes aiming at internal outline seams and 26.3 spectator
+startup and login encoding. Its 26.4 support includes the new login framing,
+item components, menu IDs, and synchronized movement and interaction attributes.
+The facade keeps explicit hand selection and the existing observation boundary.
+
 ## 0.4.0
 
 0.4.0 adds two helpers composed from existing behavior, with no new world reads.
@@ -101,8 +113,9 @@ Do not pass an existing unrestricted bot/client into the CivMC constructor.
 Construct the facade directly. Low-level core scripts need an explicit review;
 changing the namespace alone cannot establish rule compliance.
 
-Semantics here follow the core revision pinned in `shard.yml`, not a newer core.
-Check that revision before relying on timing or mining behavior from newer docs.
+Semantics here follow Rosegold 0.12.0. Check the resolved version in the
+application's `shard.lock` before relying on timing or mining behavior from
+newer docs.
 
 Version 0.3.0 moves the core pin to `225f3dd`. Its core documents that
 `stop_digging` and `stop_using_hand` take effect when the next tick processes

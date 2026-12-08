@@ -16,8 +16,8 @@ unresolved.
   or a rule being silent is not permission.
 - No bypass. Do not import `rosegold` for access the facade withholds, reopen
   classes, add `method_missing` or forwarding, or reach the composed core bot.
-- Do not widen the API, change behavior, or move the core pin in `shard.yml`
-  unless the maintainer asked for exactly that.
+- Do not widen the API, change behavior, or change the Rosegold requirement in
+  `shard.yml` unless the maintainer asked for exactly that.
 - A new core method stays unavailable until someone reviews it here and adds a
   test for it.
 - Do not guess what staff mean by "directly help during combat", which extra
@@ -31,7 +31,7 @@ unresolved.
 
 Check your application's `require` lines and `shard.lock`, then read the
 installed facade and core sources. Use the timing notes below only if your
-application resolves this repository's core pin (`e147dda`).
+application resolves this repository's Rosegold requirement (`~> 0.12.0`).
 
 - Use `Rosegold::CivMC::Bot` and `require "rosegold-civmc"`. Disconnect and
   release held inputs in `ensure`.
@@ -233,8 +233,8 @@ application resolves this repository's core pin (`e147dda`).
   terminal. Scripts must not read that variable, pass a secret, or connect to the
   viewer. The facade cannot technically stop deliberate code from doing so; this
   is a policy boundary, not a sandbox.
-- rosegold-viewer 0.6 renders only 26.1 (775) and 26.3 (777). Other versions
-  show as unsupported in the browser.
+- rosegold-viewer 0.7 renders 26.1 (775), 26.3 (777), and 26.4 (778). Other
+  versions show as unsupported in the browser.
 - The maintainer treats the viewer as a human-only view. Do not read, act on, or
   log what it shows, and do not claim staff approval.
 
@@ -248,8 +248,9 @@ application resolves this repository's core pin (`e147dda`).
 - A new facade surface that touches a viewer or other core feature needs
   compile-rejection cases for what it must not return (see the viewer cases in
   `spec/compile_boundary.py`).
-- Check the semantics at the pinned core, not modern core. Read the pin from
-  `shard.yml` and look at that revision's source before documenting behavior.
+- Check the semantics at the resolved core, not modern core. Read the requirement
+  from `shard.yml` and the version from `shard.lock`, then inspect that version's
+  source before documenting behavior.
 - Keep README, MIGRATION.md, this guide, and the checklist in step with any
   public change.
 
