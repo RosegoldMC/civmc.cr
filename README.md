@@ -4,6 +4,10 @@ A CivMC scripting API built on Rosegold. It retains movement, inventory,
 crafting, enchanting, chat, and permitted player observations while withholding
 world queries and raw client access.
 
+With Rosegold 0.12.0, it supports Minecraft 1.21.8, 1.21.9, 1.21.11, 26.1,
+26.2, 26.3, and 26.4. See [Browser viewer](#browser-viewer) for the viewer's
+supported versions.
+
 Start with [example-civmc](https://github.com/RosegoldMC/example-civmc), or add
 `rosegold-civmc` from `RosegoldMC/civmc.cr` to your shard dependencies.
 
@@ -253,9 +257,9 @@ for the operator only. There are two ways to get it:
   secret to stdout only when stdout is a terminal. With stdout redirected, it
   prints nothing, so set the variable to be able to pair.
 
-rosegold-viewer 0.6 renders only Minecraft 26.1 (protocol 775) and 26.3
-(protocol 777). On other versions the facade can join, the browser shows the
-version as unsupported.
+rosegold-viewer 0.7 renders Minecraft 26.1 (protocol 775), 26.3 (777), and
+26.4 (778). On other supported versions the facade can join, but the browser
+shows the version as unsupported.
 
 The maintainer treats the viewer as a human-only view. The script must not read,
 act on, or log anything it shows, and must not read or set `ROSEGOLD_VIEWER_SECRET`.

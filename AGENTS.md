@@ -13,7 +13,8 @@ Keep Bot composed from the core, with explicit delegation. Do not inherit the
 core Bot or use method_missing forwarding. Review return values, nested wrappers,
 callbacks, exceptions, and event payloads for raw client/world access. New core
 methods must remain unavailable until explicitly reviewed here. Do not widen the
-API, bypass the facade, or change behavior or the core pin without being asked.
+API, bypass the facade, or change behavior or the Rosegold requirement in
+`shard.yml` without being asked.
 
 Only server-provided chat is a bot observation. Human-client mapping/rendering
 exceptions do not permit environmental data in scripts. Preserve vanilla
