@@ -20,6 +20,12 @@ current first-party copy, and no staff approval is implied. Moving
 to this shard does not make a script legal. Go through the
 [bot legality checklist](guide/bot-legality.md) for each script.
 
+## 0.4.2
+
+0.4.2 moves to rosegold-viewer `~> 0.8.0`. The viewer adds Minecraft 26.2
+(776) and loads the v5 texture packs, whose smaller atlas format older viewers
+cannot read. Scripts need no changes.
+
 ## 0.4.1
 
 0.4.1 uses Rosegold `~> 0.12.0`, adding Minecraft 26.4 (protocol 778), and
