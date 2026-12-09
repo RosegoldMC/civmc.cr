@@ -257,8 +257,8 @@ for the operator only. There are two ways to get it:
   secret to stdout only when stdout is a terminal. With stdout redirected, it
   prints nothing, so set the variable to be able to pair.
 
-rosegold-viewer 0.7 renders Minecraft 26.1 (protocol 775), 26.3 (777), and
-26.4 (778). On other supported versions the facade can join, but the browser
+rosegold-viewer 0.8 renders Minecraft 26.1 (protocol 775), 26.2 (776), 26.3
+(777), and 26.4 (778). On other supported versions the facade can join, but the browser
 shows the version as unsupported.
 
 The maintainer treats the viewer as a human-only view. The script must not read,
