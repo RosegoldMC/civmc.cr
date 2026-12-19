@@ -20,6 +20,14 @@ current first-party copy, and no staff approval is implied. Moving
 to this shard does not make a script legal. Go through the
 [bot legality checklist](guide/bot-legality.md) for each script.
 
+## 0.4.3
+
+0.4.3 uses Rosegold `~> 0.13.0`, adding Minecraft 26.4.1 (protocol 779), and
+rosegold-viewer `~> 0.10.0`, which renders it with the v6 texture packs. The
+viewer update also brings 0.9's full-window view and touch inventory controls.
+The core's `Bot` and interaction code didn't change, so the facade surface is
+the same and scripts need no changes.
+
 ## 0.4.2
 
 0.4.2 moves to rosegold-viewer `~> 0.8.0`. The viewer adds Minecraft 26.2
@@ -119,7 +127,7 @@ Do not pass an existing unrestricted bot/client into the CivMC constructor.
 Construct the facade directly. Low-level core scripts need an explicit review;
 changing the namespace alone cannot establish rule compliance.
 
-Semantics here follow Rosegold 0.12.0. Check the resolved version in the
+Semantics here follow Rosegold 0.13.0. Check the resolved version in the
 application's `shard.lock` before relying on timing or mining behavior from
 newer docs.
 
