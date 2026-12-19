@@ -31,7 +31,7 @@ unresolved.
 
 Check your application's `require` lines and `shard.lock`, then read the
 installed facade and core sources. Use the timing notes below only if your
-application resolves this repository's Rosegold requirement (`~> 0.12.0`).
+application resolves this repository's Rosegold requirement (`~> 0.13.0`).
 
 - Use `Rosegold::CivMC::Bot` and `require "rosegold-civmc"`. Disconnect and
   release held inputs in `ensure`.
@@ -233,8 +233,8 @@ application resolves this repository's Rosegold requirement (`~> 0.12.0`).
   terminal. Scripts must not read that variable, pass a secret, or connect to the
   viewer. The facade cannot technically stop deliberate code from doing so; this
   is a policy boundary, not a sandbox.
-- rosegold-viewer 0.8 renders 26.1 (775), 26.2 (776), 26.3 (777), and 26.4
-  (778). Other versions show as unsupported in the browser.
+- rosegold-viewer 0.10 renders 26.1 (775), 26.2 (776), 26.3 (777), 26.4
+  (778), and 26.4.1 (779). Other versions show as unsupported in the browser.
 - The maintainer treats the viewer as a human-only view. Do not read, act on, or
   log what it shows, and do not claim staff approval.
 

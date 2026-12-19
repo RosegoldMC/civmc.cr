@@ -136,7 +136,7 @@ the facade does not stop deliberate code from reading the variable or the feed.
 
 ## Mining, using items, and combat
 
-These notes follow Rosegold 0.12.0. Check the resolved version in the
+These notes follow Rosegold 0.13.0. Check the resolved version in the
 application's `shard.lock` before relying on timing from newer core docs.
 
 `estimated_break_ticks(block_name, buffer_ticks:, on_ground:, submerged:,
